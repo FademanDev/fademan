@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+
+# env (secrets) — .env.example is the only env file that may be committed
+.env
+.env.*
+!.env.example
+
+# supabase local state (supabase/.temp holds the linked cloud project-ref)
+supabase/.temp/
+supabase/.branches/
+
+# claude code personal overrides
+.claude/settings.local.json
+
+# os / editor / misc
+.DS_Store
+*.log
+coverage/
+.vercel
+
+# typescript incremental cache
+*.tsbuildinfo

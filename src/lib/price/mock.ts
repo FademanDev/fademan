@@ -1,0 +1,40 @@
+/**
+ * Deterministic mock price source for Phase 1-3 (no network).
+ * mc drifts with the hour so calls can settle as right/wrong/void; `setMockMarket` overrides per mint (tests, QA).
+ */
+import type { Market, PriceAdapter } from "@/lib/price/types";
+
+const overrides = new Map<string, Market>();
+
+export function setMockMarket(mint: string, market: Omit<Market, "source"> | null): void {
+  if (market === null) overrides.delete(mint);
+  else overrides.set(mint, { ...market, source: "mock" });
+}
+
+export function clearMockMarkets(): void {
+  overrides.clear();
+}
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export function mockMarketFor(mint: string, at: Date): Market {
+  const base = 50_000 + (hash(mint) % 5_000_000); // 50K .. 5.05M USD
+  const hour = Math.floor(at.getTime() / 3_600_000);
+  const drift = ((hash(`${mint}:${hour}`) % 2001) - 1000) / 10_000; // -10% .. +10%
+  const mc = Math.round(base * (1 + drift) * 100) / 100;
+  return { mc, liq: Math.round(mc * 0.08 * 100) / 100, lastKnownMc: mc, source: "mock" };
+}
+
+export const mockPriceAdapter: PriceAdapter = {
+  name: "mock",
+  async getMarket(mint) {
+    return overrides.get(mint) ?? mockMarketFor(mint, new Date());
+  },
+  async getMarketAt(mint, at) {
+    return overrides.get(mint) ?? mockMarketFor(mint, at);
+  },
+};

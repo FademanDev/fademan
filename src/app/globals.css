@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/*
+  FADEMAN design tokens. Source: DESIGN_SYSTEM.md §2.4 (values from template-fademan/index.html).
+  Components use these tokens only; no hex literals in components.
+*/
+@theme {
+  /* colours (template lines 9-20) */
+  --color-felt: #0f2620;
+  --color-felt-hi: #16352c;
+  --color-panel: #132e26;
+  --color-line: #2b4a3f;
+  --color-cream: #efe6d2;
+  --color-muted: #a7b3a3;
+  --color-brass: #c9a45c;
+  --color-brass-hi: #e2c27f;
+  --color-wrong: #e2604f;
+  --color-right: #86d4a8;
+  --color-ink: #10140f;
+  /* derived colours the template uses without a name */
+  --color-lede: #d7d0bd;
+  --color-body-dim: #c3c9bb;
+  --color-paper-brass: #7a5d24;
+  --color-paper-ink: #3a3f36;
+  --color-paper-up: #1f7a4c;
+  --color-paper-down: #a8321f;
+  --color-paper-input: #fbf7ee;
+  --color-paper-input-line: #c9bd9e;
+  --color-news-hover: #1d4a3c;
+
+  /* fonts: variables injected by next/font/google in layout.tsx */
+  --font-display: var(--font-gloock), "Bodoni 72", "Didot", Georgia, serif;
+  --font-body: var(--font-hanken), "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* fluid sizes */
+  --text-h1: clamp(52px, 8vw, 108px);
+  --text-h2: clamp(32px, 4.6vw, 52px);
+  --text-score: clamp(76px, 10vw, 112px);
+  --text-countdown: clamp(56px, 8vw, 88px);
+  --text-verdict: clamp(26px, 3vw, 34px);
+
+  /* radii */
+  --radius-panel: 14px;
+  --radius-field: 10px;
+  --radius-paper: 8px;
+  --radius-news: 20px;
+
+  /* container & template breakpoints (template 33, 175, 179, 185) */
+  --container-wrap: 1160px;
+  --breakpoint-tpl-lg: 1000px;
+  --breakpoint-tpl-md: 900px;
+  --breakpoint-tpl-sm: 620px;
+
+  /* shadows */
+  --shadow-mascot: 0 24px 40px rgba(0, 0, 0, 0.45);
+  --inset-shadow-ticket: inset 0 1px 0 #c9a45c;
+
+  /* durations & easing (template 42, 53, 55, 95, 144, 161, 164, 213) */
+  --duration-fast: 150ms;
+  --duration-card: 200ms;
+  --duration-img: 250ms;
+  --duration-in: 600ms;
+  --duration-flash: 700ms;
+  --duration-blink: 1600ms;
+  --duration-tape: 70s;
+  --ease-out: ease-out;
+  --ease-in-out: ease-in-out;
+}
+
+/* Base, from template lines 26-38 */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 600px at 70% -10%, var(--color-felt-hi), transparent 70%),
+      var(--color-felt);
+    color: var(--color-cream);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  /* notch cover (template line 30) */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--color-ink);
+    z-index: 10;
+  }
+  a {
+    color: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brass-hi);
+    outline-offset: 3px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-wrap: balance;
+    margin: 0;
+    line-height: 1.04;
+    letter-spacing: -0.005em;
+  }
+  h2 {
+    font-size: var(--text-h2);
+  }
+  p {
+    margin: 0;
+  }
+}
+
+/* Every animation and transition off under reduced motion (DESIGN_SYSTEM.md §7.3) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

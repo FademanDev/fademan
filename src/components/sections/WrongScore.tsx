@@ -1,0 +1,185 @@
+"use client";
+/** Your Wrong Score (template lines 432-471, USER_FLOWS §5). Real scan log; empty state instead of sample numbers. */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Mascot } from "@/components/mascot/Mascot";
+import { ALT } from "@/components/mascot/poses";
+import { ConnectButton } from "@/components/wallet/ConnectButton";
+import { useSession } from "@/components/wallet/SessionProvider";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { apiFetch } from "@/lib/client/api";
+import { isBase58Address } from "@/lib/auth/verify";
+import { fmtNum, shortAddress } from "@/lib/format";
+import { gaugeTone, shareUrl, type MascotState } from "@/lib/score";
+import type { MascotPose, Period } from "@/types/domain";
+
+interface ScoreResponse {
+  empty?: boolean;
+  address: string;
+  period: Period;
+  score?: number;
+  wrongRate?: number;
+  verdict?: string;
+  line?: string;
+  mascot?: MascotPose;
+  mascotState?: MascotState;
+  stats?: { settled: number; wrong: number; right: number; longestWrongStreak: number; mostWrongAbout: string | null; rankToday: number | null; todaySettled: number; minToday: number; estAirdrop: number };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function WrongScore() {
+  const s = useSession();
+  const reduced = useReducedMotion();
+  const [period, setPeriod] = useState<Period>("all");
+  const [other, setOther] = useState("");
+  const [target, setTarget] = useState<string | null>(null);
+  const [log, setLog] = useState<string[]>(["> waiting for wallet…", "> connect a wallet to be judged."]);
+  const [data, setData] = useState<ScoreResponse | null>(null);
+  const [flash, setFlash] = useState(0);
+  const cardRef = useRef<HTMLElement | null>(null);
+
+  const address = target ?? s.address;
+
+  const scan = useCallback(
+    async (addr: string, p: Period) => {
+      const lines: string[] = [`> wallet ${shortAddress(addr)}`];
+      setLog(lines);
+      const wait = reduced ? 0 : 380;
+      try {
+        const r = await apiFetch<ScoreResponse>(`/api/score?address=${addr}&period=${p}`);
+        await sleep(wait);
+        if (r.empty || !r.stats) {
+          setLog([...lines, "> reading settled calls… 0 found", "> nothing to judge yet."]);
+          setData(r);
+          return;
+        }
+        setLog((l) => [...l, `> reading settled calls… ${r.stats!.settled} found`]);
+        await sleep(wait);
+        setLog((l) => [...l, "> checking prices at expiry…"]);
+        await sleep(wait);
+        setLog((l) => [...l, `> ${r.stats!.wrong} wrong, ${r.stats!.right} right`]);
+        await sleep(wait);
+        setLog((l) => [...l, "> ranking against today's desk…"]);
+        await sleep(wait);
+        setLog((l) => [...l, "> verdict ready."]);
+        setData(r);
+        setFlash((f) => f + 1);
+      } catch {
+        setLog((l) => [...l, "> Fademan is away from the desk. Try again shortly."]);
+      }
+    },
+    [reduced],
+  );
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      if (address) void scan(address, period);
+      else {
+        setData(null);
+        setLog(["> waiting for wallet…", "> connect a wallet to be judged."]);
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [address, period, scan]);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || !flash || reduced) return;
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+  }, [flash, reduced]);
+
+  const judge = (e: React.FormEvent) => {
+    e.preventDefault();
+    const a = other.trim();
+    if (isBase58Address(a)) setTarget(a);
+  };
+
+  const st = data?.stats;
+  const hasData = Boolean(data && !data.empty && st);
+  const tone = hasData && data?.score !== undefined ? gaugeTone(data.score) : "brass";
+  const pose: MascotPose = hasData && data?.mascot ? data.mascot : "waiting";
+  const verdictAlt = ALT.verdict[pose] ?? ALT.step[pose] ?? "Fademan";
+
+  return (
+    <section id="score">
+      <div className="sec-head">
+        <h2>Your Wrong Score</h2>
+        <p>Fademan reads every call your wallet has settled and gives you a score out of 100, a verdict, and your rank. Higher means more wrong.</p>
+      </div>
+      <div className="score-grid">
+        <div className="panel scan">
+          <div className="panel-h">
+            <span>Wallet scan</span>
+            <div className="period" role="group" aria-label="Score period">
+              {(["today", "week", "all"] as Period[]).map((p) => (
+                <button key={p} type="button" className="tab" aria-pressed={period === p} data-selected={period === p} onClick={() => setPeriod(p)}>
+                  {p === "today" ? "Today" : p === "week" ? "Week" : "All"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="scan-body">
+            <pre className="scan-log" aria-live="polite">{log.join("\n")}</pre>
+            <div className="cta">
+              {s.status !== "authed" && <ConnectButton className="btn solid" />}
+              {address && (
+                <button className="btn" type="button" onClick={() => void scan(address, period)}>
+                  Scan again
+                </button>
+              )}
+            </div>
+            <form onSubmit={judge} className="cta">
+              <label htmlFor="judge" className="visually-hidden">Judge another wallet</label>
+              <input type="text" id="judge" placeholder="Judge another wallet (paste an address)" value={other} onChange={(e) => setOther(e.target.value)} style={{ flex: "1 1 240px" }} />
+              <button className="btn" type="submit" disabled={!isBase58Address(other.trim())}>Judge</button>
+              {target && (
+                <button className="btn" type="button" onClick={() => { setTarget(null); setOther(""); }}>
+                  Back to mine
+                </button>
+              )}
+            </form>
+          </div>
+        </div>
+
+        <article className={`panel score-card`} ref={cardRef} aria-live="polite">
+          <div className="panel-h">
+            <span>Fademan verdict</span>
+            <span className="mono">{address ? shortAddress(address) : "—"}</span>
+          </div>
+          <div className="sc-body">
+            <div className="sc-top">
+              <div className="sc-num">
+                <span className="label">Wrong Score</span>
+                <b>{hasData ? data!.score : "—"}</b>
+                <span className="sc-of">/ 100</span>
+              </div>
+              <div className="sc-art">
+                <Mascot pose={pose} alt={verdictAlt} size="verdict" state={hasData ? (data?.mascotState ?? "idle") : "idle"} chips={hasData} />
+              </div>
+            </div>
+            <div className="gauge sc-gauge" aria-hidden="true">
+              <i className={tone} style={{ width: hasData ? `${data!.score}%` : "0%" }} />
+            </div>
+            <h3>{hasData ? data!.verdict : "No verdict yet"}</h3>
+            <p className="sc-line">{hasData ? `“${data!.line}”` : "Log a call. Fademan needs at least one settled call to judge you."}</p>
+            <dl className="sc-stats">
+              <div><dt>Calls settled</dt><dd>{st ? st.settled : "—"}</dd></div>
+              <div><dt>Wrong rate</dt><dd className="down">{hasData && data?.wrongRate !== undefined ? `${(data.wrongRate * 100).toFixed(1)}%` : "—"}</dd></div>
+              <div><dt>Longest wrong streak</dt><dd>{st ? st.longestWrongStreak : "—"}</dd></div>
+              <div><dt>Most wrong about</dt><dd>{st?.mostWrongAbout ?? "—"}</dd></div>
+              <div><dt>Rank today</dt><dd>{st ? (st.rankToday !== null ? `#${st.rankToday}` : `Not ranked (${st.todaySettled}/${st.minToday} calls)`) : "—"}</dd></div>
+              <div><dt>Est. airdrop</dt><dd>{st ? (st.estAirdrop > 0 ? fmtNum(st.estAirdrop) : "0 (not top 10)") : "—"}</dd></div>
+            </dl>
+            {hasData && data?.score !== undefined && data.verdict && data.wrongRate !== undefined && (
+              <a className="btn" href={shareUrl(data.score, data.verdict, data.wrongRate)} target="_blank" rel="noopener">
+                Share on X
+              </a>
+            )}
+          </div>
+        </article>
+      </div>
+    </section>
+  );
+}

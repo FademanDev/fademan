@@ -1,0 +1,118 @@
+/** Row shapes of the Supabase tables (snake_case, as returned by PostgREST). */
+import type { CallResult, CallSource, Direction, PayoutStatus } from "@/types/domain";
+
+export interface WalletRow {
+  address: string;
+  pumpfun_linked_at: string | null;
+  excluded_from_pool: boolean;
+  exclusion_reason: string | null;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface TokenRuleRow {
+  mint: string;
+  symbol: string;
+  allowed: boolean;
+  blocked: boolean;
+  block_reason: string | null;
+  updated_at: string;
+}
+
+export interface CallRow {
+  id: string;
+  address: string;
+  mint: string;
+  symbol: string;
+  direction: Direction;
+  confidence: number | null;
+  thesis: string | null;
+  source: CallSource;
+  source_ref: string | null;
+  created_at: string;
+  expires_at: string;
+  mc_start: number | string;
+  liq_start: number | string;
+  mc_end: number | string | null;
+  change_pct: number | string | null;
+  result: CallResult;
+  settled_at: string | null;
+  price_source: string | null;
+  settle_attempts: number;
+  settle_error: string | null;
+  settle_claim: string | null;
+  settle_claimed_at: string | null;
+}
+
+export interface DailyResultRow {
+  day: string;
+  address: string;
+  settled: number;
+  wrong: number;
+  right: number;
+  wrong_rate: number | string;
+  rank: number;
+  share_pct: number | string;
+  amount: number | string;
+  payout_status: PayoutStatus;
+  tx_hash: string | null;
+  sent_at: string | null;
+  paid_at: string | null;
+  attempts: number;
+  last_error: string | null;
+}
+
+export interface LeaderboardRpcRow {
+  rank: number;
+  address: string;
+  wrong: number;
+  right: number;
+  settled: number;
+  wrong_rate: number | string;
+  first_call_at: string;
+  longest_wrong_streak: number;
+  excluded_from_pool: boolean;
+}
+
+/** Call as exposed by the API: internal settle columns stripped, numerics as numbers. */
+export interface PublicCall {
+  id: string;
+  address: string;
+  mint: string;
+  symbol: string;
+  direction: Direction;
+  confidence: number | null;
+  thesis: string | null;
+  source: CallSource;
+  createdAt: string;
+  expiresAt: string;
+  mcStart: number;
+  liqStart: number;
+  mcEnd: number | null;
+  changePct: number | null;
+  result: CallResult;
+  settledAt: string | null;
+}
+
+export const num = (v: number | string | null): number | null => (v === null ? null : Number(v));
+
+export function toPublicCall(r: CallRow): PublicCall {
+  return {
+    id: r.id,
+    address: r.address,
+    mint: r.mint,
+    symbol: r.symbol,
+    direction: r.direction,
+    confidence: r.confidence,
+    thesis: r.thesis,
+    source: r.source,
+    createdAt: r.created_at,
+    expiresAt: r.expires_at,
+    mcStart: Number(r.mc_start),
+    liqStart: Number(r.liq_start),
+    mcEnd: num(r.mc_end),
+    changePct: num(r.change_pct),
+    result: r.result,
+    settledAt: r.settled_at,
+  };
+}

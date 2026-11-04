@@ -1,0 +1,52 @@
+import { handle, json } from "@/lib/http";
+import { getEnv } from "@/lib/env";
+import { getServiceClient } from "@/lib/supabase/server";
+import { lastRunsAllFailed } from "@/lib/jobs";
+import { mostFadedToken } from "@/lib/score";
+import { nextDistributionAt, startOfUtcDay } from "@/lib/ranking";
+import { DAILY_POOL, MOST_FADED_MIN_CALLS, PUMPFUN_DEGRADED_FAILS } from "@/lib/rules";
+
+/** GET /api/stats — Next distribution block, crowd accuracy, most faded token, flags. */
+export const GET = handle(async () => {
+  const db = getServiceClient();
+  const env = getEnv();
+  const now = new Date();
+  const todayStart = startOfUtcDay(now).toISOString();
+
+  const [settledToday, accuracy, todayCalls, lastConfirmed, lastDry, degraded] = await Promise.all([
+    db.from("settled_calls").select("id", { count: "exact", head: true }).gte("settled_at", todayStart),
+    db.rpc("crowd_accuracy", { p_window_seconds: 86_400 }),
+    db.from("settled_calls").select("symbol, result").gte("settled_at", todayStart),
+    db.from("daily_results").select("day, paid_at").eq("payout_status", "confirmed").order("paid_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("daily_results").select("day").eq("payout_status", "dry_run").order("day", { ascending: false }).limit(1).maybeSingle(),
+    lastRunsAllFailed("import-callouts", PUMPFUN_DEGRADED_FAILS),
+  ]);
+
+  for (const [name, res] of [["settled_calls.count", settledToday], ["crowd_accuracy", accuracy], ["settled_calls.today", todayCalls], ["daily_results.confirmed", lastConfirmed], ["daily_results.dry_run", lastDry]] as const) {
+    if (res.error) throw new Error(`${name}: ${res.error.message}`);
+  }
+
+  let lastPayout: { day: string; paidAt: string | null; wallets: number; dryRun: boolean } | null = null;
+  if (lastConfirmed.data) {
+    const { count, error } = await db.from("daily_results").select("address", { count: "exact", head: true }).eq("day", lastConfirmed.data.day).eq("payout_status", "confirmed");
+    if (error) throw new Error(`daily_results.count: ${error.message}`);
+    lastPayout = { day: lastConfirmed.data.day, paidAt: lastConfirmed.data.paid_at, wallets: count ?? 0, dryRun: false };
+  } else if (lastDry.data) {
+    const { count, error } = await db.from("daily_results").select("address", { count: "exact", head: true }).eq("day", lastDry.data.day);
+    if (error) throw new Error(`daily_results.count: ${error.message}`);
+    lastPayout = { day: lastDry.data.day, paidAt: null, wallets: count ?? 0, dryRun: true };
+  }
+
+  const faded = mostFadedToken(((todayCalls.data ?? []) as { symbol: string; result: "right" | "wrong" }[]), MOST_FADED_MIN_CALLS);
+  return json({
+    pool: DAILY_POOL,
+    settledToday: settledToday.count ?? 0,
+    lastPayout,
+    crowdAccuracy24h: accuracy.data === null || accuracy.data === undefined ? null : Number(accuracy.data),
+    mostFadedToday: faded,
+    nextDistributionAt: nextDistributionAt(now).toISOString(),
+    serverTime: now.toISOString(),
+    payoutMode: env.payoutMode,
+    pumpfunDegraded: degraded,
+  });
+});

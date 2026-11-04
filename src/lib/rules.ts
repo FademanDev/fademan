@@ -1,0 +1,78 @@
+/**
+ * Every game-rule number lives here and nowhere else (CLAUDE.md "Konvensi code").
+ * Values marked TODO(decision): T3 are still *proposals* in the brief ("usulan").
+ * Pure module: no I/O, safe to import from client components for display.
+ */
+
+/** Minimum $FADE a wallet must hold to log a call and at settlement. TODO(decision): T3 [USULAN] */
+export const MIN_HOLD_FADE = 10_000;
+
+/** Calls per wallet per UTC day, all sources and results (incl. excluded, [ASUMSI] PRD R2). */
+export const MAX_CALLS_PER_DAY = 5;
+
+/** One call per token per rolling window. */
+export const TOKEN_COOLDOWN_HOURS = 24;
+
+/** A call settles at created_at + CALL_WINDOW_HOURS. */
+export const CALL_WINDOW_HOURS = 24;
+
+/** Liquidity (USD) at call time below which the call is `excluded`. TODO(decision): T3 [USULAN] */
+export const MIN_LIQUIDITY_USD = 15_000;
+
+/** |change_pct| below this fraction settles as `void` (0.005 = 0.5%). TODO(decision): T3 [USULAN] */
+export const VOID_THRESHOLD = 0.005;
+
+/** Minimum settled (right + wrong) calls to appear in Hall of Wrong / payout. */
+export const MIN_SETTLED = { today: 5, week: 25, all: 100 } as const;
+
+/** Daily airdrop pool in $FADE (token units). TODO(decision): T3 [USULAN] */
+export const DAILY_POOL = 5_000_000;
+
+/** Pool share (%) for ranks 1..10; sums to 100. TODO(decision): T3 [USULAN] */
+export const SHARES_PCT = [25, 18, 13, 10, 8, 7, 6, 5, 4, 4] as const;
+
+/** Number of paid wallets per day. */
+export const TOP_N = SHARES_PCT.length;
+
+/** Sign-in nonce lifetime. */
+export const NONCE_TTL_MIN = 10;
+
+/** Session cookie lifetime. [ASUMSI] */
+export const SESSION_TTL_DAYS = 7;
+
+export const CONFIDENCE_MIN = 50;
+export const CONFIDENCE_MAX = 100;
+export const CONFIDENCE_DEFAULT = 80;
+export const THESIS_MAX_LEN = 80;
+
+/** Feed shows at most this many items (template). */
+export const FEED_LIMIT = 30;
+
+/** "Most faded token today" needs at least this many settled calls on the token. [ASUMSI] */
+export const MOST_FADED_MIN_CALLS = 3;
+
+/** Settlement job tuning. [ASUMSI] */
+export const SETTLE_BATCH_SIZE = 200;
+export const PRICE_CACHE_MS = 60_000;
+/** After this many failed settle attempts (5-minute cadence → 1 hour) the call is flagged for manual review, still `open`. */
+export const SETTLE_MAX_ATTEMPTS = 12;
+
+/** Payout retries: `failed` rows are retried at 00:35 UTC while attempts < this. [ASUMSI] */
+export const PAYOUT_MAX_ATTEMPTS = 3;
+/** A `sent` transfer not confirmed after this long is marked `failed`. [ASUMSI] */
+export const PAYOUT_CONFIRM_TIMEOUT_MS = 2 * 60_000;
+
+/** Consecutive failed import-callouts runs before `pumpfunDegraded` is raised. [ASUMSI] PRD NF7 */
+export const PUMPFUN_DEGRADED_FAILS = 3;
+
+/** Rate limits as { limit, windowMs }. [ASUMSI] except newsletter (PRD F9: 5 / 10 min). */
+export const RATE_LIMITS = {
+  nonce_ip: { limit: 30, windowMs: 10 * 60_000 },
+  nonce_address: { limit: 10, windowMs: 10 * 60_000 },
+  verify_ip: { limit: 30, windowMs: 10 * 60_000 },
+  verify_address: { limit: 10, windowMs: 10 * 60_000 },
+  calls_address: { limit: 10, windowMs: 60_000 },
+  callouts_address: { limit: 10, windowMs: 60_000 },
+  newsletter_ip: { limit: 5, windowMs: 10 * 60_000 },
+} as const;
+export type RateLimitKey = keyof typeof RATE_LIMITS;
