@@ -1,20 +1,3 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/settle",
-      "schedule": "*/5 * * * *"
-    },
-    {
-      "path": "/api/cron/import-callouts",
-      "schedule": "*/15 * * * *"
-    },
-    {
-      "path": "/api/cron/distribute",
-      "schedule": "5,35 0 * * *"
-    },
-    {
-      "path": "/api/cron/newsletter",
-      "schedule": "30 0 * * *"
-    }
-  ]
+  "crons": []
 }
