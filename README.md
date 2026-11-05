@@ -60,9 +60,9 @@ Never commit `.env.local`. The service-role key, Helius URL, dispenser key, cron
 
 ## API and cron
 
-Route handlers live in `src/app/api/**`. Error responses are `{ error: { code, message } }`. Every state-changing route checks the request `Origin` first, then the session cookie; every `/api/cron/*` route checks `CRON_SECRET` (`Authorization: Bearer` or `x-cron-secret`) before any work. `vercel.json` holds the cron schedule but is not deployed in Phases 1-3; run crons locally with `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/settle`.
+Route handlers live in `src/app/api/**`. Error responses are `{ error: { code, message } }`. Every state-changing route checks the request `Origin` first, then the session cookie; every `/api/cron/*` route checks `CRON_SECRET` (`Authorization: Bearer` or `x-cron-secret`) before any work. The cron schedule lives in `vercel.crons.backup.json`; `vercel.json` ships an empty `crons` list because Vercel Hobby only allows daily jobs (see `docs/DEPLOY-CHECKLIST.md`, Hosting). Crons are not deployed in Phases 1-3; run crons locally with `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/settle`.
 
-The Supabase schema is `supabase/migrations/0001_fademan_init.sql`; test it on a local instance only (`npx supabase start` then `npx supabase db reset`, needs Docker). Rule numbers are never stored in SQL; the app passes them from `src/lib/rules.ts`.
+The Supabase schema is `supabase/migrations/` (`0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`; apply in order). Test it on a local instance (`npx supabase start` then `npx supabase db reset`, needs Docker) or, when the owner provides a project, by pasting each file into the Dashboard SQL Editor; never `supabase link`/`db push` from a dev session. Rule numbers are never stored in SQL; the app passes them from `src/lib/rules.ts`.
 
 ## Frontend notes
 

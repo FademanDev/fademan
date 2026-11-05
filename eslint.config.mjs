@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // vendored third-party assets served statically (draco decoder from three)
     "public/**",
+    // throwaway cloud-DB check scripts (gitignored, not part of the app)
+    ".tmp-check/**",
   ]),
   {
     // CLAUDE.md security rule #1: no `process.env.X || "fallback"` anywhere.
