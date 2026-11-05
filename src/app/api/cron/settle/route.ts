@@ -3,7 +3,7 @@ import { handle, json } from "@/lib/http";
 import { getServiceClient } from "@/lib/supabase/server";
 import { finishJob, startJob } from "@/lib/jobs";
 import { clearPriceCache, getMarketCached } from "@/lib/price";
-import { holdsMinimum } from "@/lib/solana";
+import { holdsMinimum } from "@/lib/chain";
 import { decideResult, type MarketAtSettle } from "@/lib/settle";
 import { SETTLE_BATCH_SIZE, SETTLE_MAX_ATTEMPTS } from "@/lib/rules";
 import { logger } from "@/lib/log";

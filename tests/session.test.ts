@@ -3,7 +3,7 @@ import { createSessionToken, readCookie, serializeCookie, sessionCookieAttrs, ve
 import { SESSION_TTL_DAYS } from "@/lib/rules";
 
 const secret = "session-secret-0123456789-0123456789";
-const addr = "So11111111111111111111111111111111111111112";
+const addr = "0xd8da6bf26964af9d7eed9e03e53415d37aa96045";
 const now = new Date("2026-11-04T10:00:00Z");
 
 describe("session token (HMAC, R3)", () => {
@@ -18,7 +18,7 @@ describe("session token (HMAC, R3)", () => {
     expect(verifySessionToken(token, "other-secret-0123456789-0123456789", now)).toBeNull();
     expect(verifySessionToken(token.slice(0, -2) + "zz", secret, now)).toBeNull();
     const [data] = token.split(".");
-    const forged = Buffer.from(JSON.stringify({ address: "Attacker111111111111111111111111111111111", iat: 1, exp: 9e9 })).toString("base64url");
+    const forged = Buffer.from(JSON.stringify({ address: "0x000000000000000000000000000000000000dead", iat: 1, exp: 9e9 })).toString("base64url");
     expect(verifySessionToken(`${forged}.${token.split(".")[1]}`, secret, now)).toBeNull();
     expect(data.length).toBeGreaterThan(10);
     const later = new Date(now.getTime() + SESSION_TTL_DAYS * 86_400_000);

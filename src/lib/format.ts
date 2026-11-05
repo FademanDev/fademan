@@ -1,8 +1,12 @@
 /** Display formatting shared by server and client. Pure. */
 
-/** `7xQp…k3Fa` (template line 598). */
+import { EVM_ADDRESS_RE, toChecksum } from "@/lib/auth/address";
+
+/** `0xd8dA…6045`: EIP-55 checksum, 6 + 4 (the template's 4…4 base58 form became 6…4 with 0x addresses). Non-addresses pass through. */
 export function shortAddress(address: string): string {
-  return address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address;
+  if (!EVM_ADDRESS_RE.test(address)) return address;
+  const c = toChecksum(address);
+  return `${c.slice(0, 6)}…${c.slice(-4)}`;
 }
 
 export const fmtNum = (n: number): string => n.toLocaleString("en-US");

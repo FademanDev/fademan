@@ -62,9 +62,6 @@ export const PAYOUT_MAX_ATTEMPTS = 3;
 /** A `sent` transfer not confirmed after this long is marked `failed`. [ASUMSI] */
 export const PAYOUT_CONFIRM_TIMEOUT_MS = 2 * 60_000;
 
-/** Consecutive failed import-callouts runs before `pumpfunDegraded` is raised. [ASUMSI] PRD NF7 */
-export const PUMPFUN_DEGRADED_FAILS = 3;
-
 /** Rate limits as { limit, windowMs }. [ASUMSI] except newsletter (PRD F9: 5 / 10 min). */
 export const RATE_LIMITS = {
   nonce_ip: { limit: 30, windowMs: 10 * 60_000 },
@@ -72,7 +69,6 @@ export const RATE_LIMITS = {
   verify_ip: { limit: 30, windowMs: 10 * 60_000 },
   verify_address: { limit: 10, windowMs: 10 * 60_000 },
   calls_address: { limit: 10, windowMs: 60_000 },
-  callouts_address: { limit: 10, windowMs: 60_000 },
   newsletter_ip: { limit: 5, windowMs: 10 * 60_000 },
 } as const;
 export type RateLimitKey = keyof typeof RATE_LIMITS;

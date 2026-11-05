@@ -41,7 +41,6 @@ export const ALT = {
   hero: "Fademan, a clown stockbroker on the phone saying: Trust me. It only goes up. Sign below: 0 correct calls on record.",
   step: { confident: "Fademan with arms wide open, laughing", crystal: "Fademan studying a candle chart under a glass dome with a magnifying glass", waiting: "Fademan waiting with an hourglass", paper: "Fademan cheering at a falling chart" } as Partial<Record<MascotPose, string>>,
   desk: "Fademan at his desk, chin in hand, watching a red chart",
-  headCallouts: "Fademan studying a chart with a magnifying glass",
   headHall: "Fademan hugging a Hall of Wrong trophy",
   headRules: "Fademan pointing at a House Rules scroll",
   news: "Fademan waiting with an hourglass",

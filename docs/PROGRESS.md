@@ -60,3 +60,66 @@ Chronological checkpoints so a session can resume when context is lost. Newest a
 
 **Done**: `src/instrumentation.ts` now logs `env.incomplete` (variable names only) and keeps `next dev` running when `getEnv()` throws, so the frontend can be previewed before Supabase/secrets exist. `next start`/`VERCEL_ENV=production` still fail hard; no fallback values were added. `/api/*` answer 500 via `handle()`, sections render empty/error states, Fade Feed shows "Reconnecting…" (public Supabase env empty → Realtime off). New `tests/instrumentation.test.ts` (3). README, ARCHITECTURE §9, `.env.example` updated.
 
+## 2026-11-04 · Post-Phase 3 · Vercel crons parked (owner request)
+
+**Why**: a Vercel deploy on the Hobby plan failed with "Hobby accounts are limited to daily cron jobs" because `vercel.json` scheduled `settle` every 5 minutes, `import-callouts` every 15 minutes and `distribute` twice a day.
+
+**Done**: original schedule copied to `vercel.crons.backup.json`; `vercel.json` now `{ "crons": [] }` so the build can be tested. `docs/DEPLOY-CHECKLIST.md` (Hosting row, step 1.3) and README updated. No TypeScript, env or migration changes.
+
+**[TERBUKA]**: Vercel Pro (restore the backup as-is) vs `pg_cron` + `pg_net` on Supabase. The schedule must not be reduced to daily (settle cadence is part of the rules). Note for the owner: even with crons removed, a Vercel deploy still fails at runtime unless the full env is set with non-mock providers (`src/lib/env.ts` production guard, intentional).
+
+
+## 2026-11-05 · Post-Phase 3 · Migration executed on the owner's Supabase cloud project
+
+**Why**: Docker is still not running locally; the owner created a Supabase project, pasted `0001_fademan_init.sql` into the Dashboard SQL Editor and filled `NEXT_PUBLIC_SUPABASE_URL`, the anon key, the service role key and `CRON_SECRET` in `.env.local`. Claude never ran `supabase link`/`db push`; access was only through supabase-js and the app's API routes, with values loaded by `@next/env` and never printed. Throwaway scripts live in `.tmp-check/` (gitignored, excluded from ESLint).
+
+**Schema check**: 7 tables, view `settled_calls`, 9 functions present; RLS denies anon on the 6 private tables (`42501`); anon reads `calls` through `calls_public_read`; anon INSERT on `calls` refused.
+
+**Finding (security, fixed in `0002_revoke_function_execute.sql`, NOT yet applied by the owner)**: anon/authenticated could EXECUTE every function (`snapshot_day` ran and returned 0; `insert_call` ran up to the foreign key). Cause: Supabase default privileges grant EXECUTE to those roles and 0001 only revoked from `public`. 0002 revokes EXECUTE on all functions except `is_mint_blocked`, revokes SELECT on `settled_calls` (the view had inherited the default grant), and alters default privileges for future objects. ARCHITECTURE §4.7, README, DEPLOY-CHECKLIST 1.1 updated.
+
+**SQL fixture tests (service role, same fixtures as `tests/score.test.ts` / `tests/ranking.test.ts`)**: 29/29 passed — `wrong_score` (86/90/100/10/null), `wallet_aggregates` (wrong 5 / right 2 / streak 3, blocked mint ignored), `leaderboard` order + tie-breaks + `excluded_from_pool` flag + `bad_period`, `snapshot_day` (rank/share/amount/dry_run, idempotent, excluded wallet filtered before top 10, `shares_length`), `insert_call` (`token_cooldown`, liquidity `excluded`, `daily_limit`), `claim_settle_batch` lease/re-pick, `crowd_accuracy`, `bump_rate_limit` window reset, anon feed policy.
+
+**End-to-end (`next dev` with inline `SESSION_SECRET`/mock providers/`PAYOUT_MODE=dry_run`, cloud DB)**: 36/36 passed — cron 401 without/with wrong secret; nonce → ed25519 sign → verify (tampered message 401, replay 401 `nonce_used`), session cookie httpOnly, wallet upsert; `POST /api/calls`: 401 no session, 403 foreign Origin, 400 bad body, 201 with ticket and `callsLeftToday`, client-sent `mc_start`/`result` ignored, 409 cooldown, 400 blocked / not open, 429 `daily_limit` on the 6th; settle cron settled 5 (up→right, down→wrong, claim cleared, second run batch 0); `/api/score` 3R/2W → score 37; distribute cron wrote one `dry_run` row (rank 1, 25 %, 1 250 000, no tx) for yesterday and returned 0 on rerun; leaderboard/stats consistent; newsletter (noop) and import-callouts (0 wallets) 200; Realtime via anon key delivered the allowed-mint INSERT and not the blocked-mint INSERT; logout clears the cookie. All test rows deleted afterwards (every table back to 0 rows); dev log contains no key fragments.
+
+**Results**: `npm run lint` clean · `npx tsc --noEmit` clean · `npm run build` OK · 95 unit tests pass.
+
+**Left**: owner applies `0002` in the SQL Editor → re-verify that anon RPC returns `42501`; real wallet extension test; GLB assets; T1-T9; cron hosting decision.
+
+## 2026-11-05 · Post-Phase 3 · 0002 applied by the owner, verified; 0003 written
+
+**Verified after 0002 (anon key)**: `42501` on `wallet_aggregates`, `leaderboard`, `crowd_accuracy`, `bump_rate_limit`, `claim_settle_batch`, `snapshot_day` and on `select settled_calls`; `is_mint_blocked` and the `calls` feed still readable; service role still executes all 9 functions and reads the view.
+
+**Gap**: `wrong_score` still executable by anon. 0001 never revoked it from PUBLIC (every other function was), so 0002's revoke from anon/authenticated left the Postgres default PUBLIC grant. No data access (pure immutable helper), but it breaks the "no RPC from the browser" rule. `0003_revoke_wrong_score_public.sql` (one statement) written; ARCHITECTURE §2/§4.7, README, DEPLOY-CHECKLIST updated. **Waiting for the owner to apply 0003**, then `.tmp-check/verify0002.mjs` must print ALL GOOD.
+
+## 2026-11-05 · Post-Phase 3 · 0003 applied by the owner, verified → cloud schema complete
+
+**Verified (anon key)**: `42501` on all 7 non-policy functions (incl. `wrong_score`) and on `settled_calls`; `is_mint_blocked` + `calls` feed still readable. **Service role**: all 9 functions and the view OK. The cloud project now matches `supabase/migrations/0001-0003`. DB left with 0 rows in every table.
+
+**Left**: real wallet extension test by the owner, GLB assets, T1-T9, cron hosting decision. Phases 4-5 remain LOCKED.
+
+## 2026-11-06 · Chain switch Solana → Robinhood Chain · Phase 4A code migration (owner decision)
+
+**Why**: the Vercel deploy returned 500 on every `/api/*` (env.ts refuses mock providers in production, by design). While discussing Phase 4 the owner moved the project to **Robinhood Chain** (EVM, Arbitrum Orbit L2; testnet 46630, mainnet 4663). Decisions D1-D8 and the full design are in the approved plan (`~/.claude/plans/saya-udah-testing-manual-shiny-dijkstra.md`): testnet first; **F6 pump.fun import removed**; wagmi + viem with a custom modal; DexScreener for prices; copy substitution "Solana" → "Robinhood Chain" only; brief addendum; Phase 4 split into **4A (code, mock + dry_run)** and **4B (testnet deploy)**; wallets to pass: MetaMask, Phantom (EVM), Robinhood Wallet via WalletConnect; 500 stays generic.
+
+**Docs (plan §5)**: `PRD.md` v0.4, `docs/DEPLOY-CHECKLIST.md` v2 (4B testnet / 5 mainnet), addendum on top of `docs/FADEMAN-Dev-Brief.md`, `ARCHITECTURE.md` v0.5 (ADR-14 chain switch, ADR-15 nonce-bound payouts; ADR-12/13 ids were already taken), `USER_FLOWS.md` v0.4, `DESIGN_SYSTEM.md` v0.4, `CLAUDE.md` v0.3, `README.md`, `.env.example`.
+
+**Code, per block (each ended lint/tsc/build/test green)**
+- Block 1 · F6 removed: `pumpfun.ts`, `callouts.ts`, `api/callouts/*`, `cron/import-callouts`, `Callouts.tsx`, nav link, CSS, enums (`source=desk`, `purpose=login`), `pumpfun_linked_at`, `pumpfunDegraded`, `co_*` messages, `getMarketAt*`. Tests 95 → 90.
+- Block 2+3 · env + chain + price: `env-types.ts`/`env.ts` rewritten (`CHAIN_PROVIDER mock|rpc`, `CHAIN_ID` = `NEXT_PUBLIC_CHAIN_ID`, `CHAIN_RPC_URL`, `NEXT_PUBLIC_FADE_TOKEN` 0x lowercase, `DISPENSER_PRIVATE_KEY` 0x64hex, `PAYOUT_MODE dry_run|testnet|mainnet` with chain-id agreement, `PRICE_PROVIDER mock|dexscreener`, `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`); `src/lib/chain/{chains,types,mock,rpc,hold,index}.ts` (viem `robinhood`/`robinhoodTestnet`, ERC-20 `balanceOf`/`decimals`, `meetsMinimumHold` in raw units); `src/lib/price/dexscreener.ts` (`/token-pairs/v1/{slug}/{token}`, parser pure, cache key lowercase; slug `robinhood` [TERBUKA]); `src/lib/solana/*` and `solana-tracker.ts` deleted. `viem 2.57.16` installed. Tests 104.
+- Block 4 · auth/format: `auth/address.ts` (lowercase storage, EIP-55 display, `sameAddress`), `auth/verify.ts` (EIP-191 via `viem.verifyMessage`, 130-hex signature, injectable verifier), `auth/message.ts` (header "FADEMAN wants you to sign in with your Robinhood Chain account:", checksum address line, `Chain ID:` line), routes normalise addresses, `shortAddress` → `0xd8dA…6045`, `explorer.ts` from viem's chain table. Tests 109.
+- Block 5 · payouts: `payout.ts` nonce-bound state machine (reserve nonce → sign → persist `sent` → broadcast; re-broadcast identical raw on timeout; `fail_kind send|reverted|timeout|nonce_conflict`; `PayoutRaceError`; `errorText` redacts 64-hex), `chain/payout-rpc.ts` (viem sign/broadcast/receipt, `parseDispenserKey`), `distribution.ts` transitions, `cron/distribute` conditional persists, `supabase/migrations/0004_robinhood_chain.sql` (0x CHECKs, pump.fun enums/column dropped, `daily_results.tx_nonce/tx_from/tx_raw/fail_kind`, new status constraint, `insert_call` lower() guards). Tests 118.
+- Block 6 · wallet: `wagmi 3.7.11` + `@tanstack/react-query 5.106.1`; `lib/wallet/{config,connectors}.ts`, `components/wallet/{WalletProviders,WalletModalProvider,WalletModal,SessionProvider,ConnectButton}.tsx`; `wallet.css` deleted, `.wallet-*` styles in `components.css`; copy D5 in `brand.ts`, `Hero.tsx` (CA box = EIP-55), `HowItWorks.tsx`; messages `wrong_network`, `wallet_empty`, `wallet_unconfigured`; nine `@solana/*`/`bs58`/`tweetnacl` packages removed. Tests 122.
+
+**Results**: `npm run lint` clean (one justified `no-img-element` exception for EIP-6963 icons) · `npx tsc --noEmit` clean · `npm run build` OK · 122 unit tests pass.
+
+**Left (4A)**: owner applies `0004_robinhood_chain.sql` in the SQL Editor (tables are empty) → `.tmp-check/verify0004.mjs` + `.tmp-check/e2e-evm.mjs` smoke against the cloud DB → owner's browser test (MetaMask, Phantom EVM, Robinhood Wallet) at localhost with `.env.local` completed per `.env.example`. Then "mulai Fase 4B".
+
+## 2026-11-06 · Phase 4A · migration 0004 applied by the owner, smoke passed
+
+**0004 verified on the cloud DB** (`.tmp-check/verify0004.mjs`, 20/20): base58 and upper-case addresses refused (`23514`), lowercase accepted; `pumpfun_linked_at` gone; `purpose` only `login`, `source` only `desk`; `calls.mint` format enforced; `daily_results` accepts `dry_run` with null nonce columns, refuses `sent` without `tx_nonce/tx_raw/tx_from`, refuses `failed` without `fail_kind`, accepts `pending` with a reserved nonce, refuses a non-hex `tx_hash`; `insert_call` lowercases address and mint; anon still `42501` on `insert_call` and still reads `calls`.
+
+**End-to-end 4A** (`.tmp-check/e2e-evm.mjs` against `next dev` reading the owner's `.env.local`: `CHAIN_PROVIDER=mock`, `CHAIN_ID=46630`, `PAYOUT_MODE=dry_run`, `PRICE_PROVIDER=mock`), 34/34: stats without `pumpfunDegraded`; removed routes 404; cron 401 without secret; nonce 201 with the Robinhood Chain header, EIP-55 address line and `Chain ID: 46630`; `purpose` ignored; base58 address 400; verify: tampered 401 `message_mismatch`, other key 401 `signature_invalid`, valid 200 + httpOnly cookie with lowercase address, replay 401 `nonce_used`; session without `pumpfunLinkedAt`; calls: 401/403/201 (checksum mint stored lowercase, client `mc_start`/`result` ignored), base58 mint 400, cooldown 409, blocked 400, not-open 400, 6th 429; settle 5 (mock chain 18 decimals); score via upper-case query 37; distribute `dry_run` row with null nonce columns, rerun 0; leaderboard, newsletter (noop); Realtime via anon delivers allowed-mint insert only; logout clears the cookie. All rows deleted afterwards. Dev log: no `env.incomplete`, no key-like strings.
+
+**Note**: the owner's `.env.local` had lost `CRON_SECRET` and lacked `NEXT_PUBLIC_APP_URL` / `SESSION_SECRET` after the rename; the owner re-added them. A stale `next dev` (pre-migration code) had been holding the Next 16 single-instance lock; the owner stopped it.
+
+**Left (4A)**: owner's browser test at `http://localhost:3000` — MetaMask, Phantom (EVM mode), Robinhood Wallet via WalletConnect (needs `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`): modal lists wallets, Switch network → add chain 46630, Sign in → `0x…` pill, account change → signed out, Sign out. Then "mulai Fase 4B".

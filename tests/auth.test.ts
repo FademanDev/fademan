@@ -1,67 +1,72 @@
 import { describe, expect, it } from "vitest";
-import nacl from "tweetnacl";
-import bs58 from "bs58";
-import { buildSignMessage, messageMatches, STATEMENTS } from "@/lib/auth/message";
+import { privateKeyToAccount } from "viem/accounts";
+import { SIGN_IN_HEADER, STATEMENT, buildSignMessage, messageMatches } from "@/lib/auth/message";
 import { checkNonce, generateNonce, isNonceFormat, nonceExpiry } from "@/lib/auth/nonce";
-import { isBase58Address, signMessageForTest, verifySignedMessage } from "@/lib/auth/verify";
+import { SIGNATURE_RE, isSignatureFormat, signMessageForTest, verifySignedMessage } from "@/lib/auth/verify";
 import { NONCE_TTL_MIN } from "@/lib/rules";
 
-const kp = nacl.sign.keyPair.fromSeed(new Uint8Array(32).fill(7));
-const address = bs58.encode(kp.publicKey);
-const other = nacl.sign.keyPair.fromSeed(new Uint8Array(32).fill(9));
+const PK = ("0x" + "07".repeat(32)) as `0x${string}`;
+const OTHER_PK = ("0x" + "09".repeat(32)) as `0x${string}`;
+const account = privateKeyToAccount(PK);
+const other = privateKeyToAccount(OTHER_PK);
+const address = account.address.toLowerCase();
 
 const input = {
   address,
-  purpose: "login" as const,
   uri: "http://localhost:3000",
+  chainId: 46630,
   nonce: "0123456789abcdef0123456789abcdef",
   issuedAt: "2026-11-04T10:00:00.000Z",
 };
 
-describe("sign message", () => {
-  it("has the template shape with a URI line (domain bound)", () => {
+describe("sign message (SIWE-like, Robinhood Chain)", () => {
+  it("has the template shape with URI and Chain ID lines; address rendered as EIP-55", () => {
     const msg = buildSignMessage(input);
     expect(msg.split("\n")).toEqual([
-      "FADEMAN wants you to sign in with your Solana account:",
-      address,
+      "FADEMAN wants you to sign in with your Robinhood Chain account:",
+      account.address, // checksum form
       "",
       "Sign in to FADEMAN. No transaction, no approval.",
       "",
       "URI: http://localhost:3000",
+      "Chain ID: 46630",
       "Nonce: 0123456789abcdef0123456789abcdef",
       "Issued at: 2026-11-04T10:00:00.000Z",
     ]);
+    expect(SIGN_IN_HEADER).not.toContain("Solana");
+    expect(STATEMENT).toBe("Sign in to FADEMAN. No transaction, no approval.");
   });
-  it("link statement is the template text verbatim", () => {
-    expect(STATEMENTS.link_pumpfun).toBe("Link this wallet's pump.fun callouts to FADEMAN.\nOnly callouts posted after this signature count.");
-    expect(buildSignMessage({ ...input, purpose: "link_pumpfun" })).toContain("Only callouts posted after this signature count.\n\nURI:");
-  });
-  it("server rebuild must match byte-for-byte (AC1.4: another domain is rejected)", () => {
+  it("server rebuild must match byte-for-byte (AC1.4: another domain, chain or trailing text is rejected)", () => {
     const msg = buildSignMessage(input);
     expect(messageMatches(input, msg)).toBe(true);
+    expect(messageMatches({ ...input, address: account.address }, msg)).toBe(true); // case-insensitive input
     expect(messageMatches({ ...input, uri: "https://evil.example" }, msg)).toBe(false);
+    expect(messageMatches({ ...input, chainId: 4663 }, msg)).toBe(false);
     expect(messageMatches(input, msg + "\nextra")).toBe(false);
   });
 });
 
-describe("ed25519 verification (tweetnacl + bs58)", () => {
+describe("EIP-191 verification (viem, secp256k1 recovery)", () => {
   const msg = buildSignMessage(input);
-  const sig = signMessageForTest(msg, kp.secretKey);
-  it("accepts a valid signature from the claimed address", () => {
-    expect(verifySignedMessage(msg, sig, address)).toBe(true);
+  it("accepts a valid signature from the claimed address, any address case", async () => {
+    const sig = await signMessageForTest(msg, PK);
+    expect(sig).toMatch(SIGNATURE_RE);
+    expect(isSignatureFormat(sig)).toBe(true);
+    expect(await verifySignedMessage(msg, sig, address)).toBe(true);
+    expect(await verifySignedMessage(msg, sig, account.address)).toBe(true);
   });
-  it("AC1.2: rejects a signature from another key, a tampered message, or garbage", () => {
-    expect(verifySignedMessage(msg, sig, bs58.encode(other.publicKey))).toBe(false);
-    expect(verifySignedMessage(msg + " ", sig, address)).toBe(false);
-    expect(verifySignedMessage(msg, "not-base58-!!!", address)).toBe(false);
-    expect(verifySignedMessage(msg, sig, "tooShort")).toBe(false);
-    expect(verifySignedMessage(msg, bs58.encode(new Uint8Array(10)), address)).toBe(false);
+  it("AC1.2: rejects another key, a tampered message, malformed signatures and non-EVM addresses", async () => {
+    const sig = await signMessageForTest(msg, PK);
+    expect(await verifySignedMessage(msg, sig, other.address)).toBe(false);
+    expect(await verifySignedMessage(msg + " ", sig, address)).toBe(false);
+    expect(await verifySignedMessage(msg, "not-hex", address)).toBe(false);
+    expect(await verifySignedMessage(msg, "0x" + "00".repeat(64), address)).toBe(false); // 64 bytes, not 65
+    expect(await verifySignedMessage(msg, "0x" + "00".repeat(65), address)).toBe(false); // right length, invalid
+    expect(await verifySignedMessage(msg, sig, "So11111111111111111111111111111111111111112")).toBe(false);
   });
-  it("validates base58 32-byte addresses", () => {
-    expect(isBase58Address(address)).toBe(true);
-    expect(isBase58Address("So11111111111111111111111111111111111111112")).toBe(true);
-    expect(isBase58Address("0x71C7656EC7ab88b098defB751B7401B5f6d8976F")).toBe(false);
-    expect(isBase58Address("")).toBe(false);
+  it("a throwing verifier yields false, never an exception", async () => {
+    const sig = await signMessageForTest(msg, PK);
+    expect(await verifySignedMessage(msg, sig, address, async () => { throw new Error("rpc down"); })).toBe(false);
   });
 });
 
@@ -77,11 +82,12 @@ describe("nonce", () => {
     expect(nonceExpiry(new Date("2026-11-04T10:00:00Z")).toISOString()).toBe(`2026-11-04T10:${String(NONCE_TTL_MIN).padStart(2, "0")}:00.000Z`);
   });
   const stored = { nonce: "n", address, purpose: "login" as const, issuedAt: "2026-11-04T10:00:00.000Z", expiresAt: "2026-11-04T10:10:00.000Z", usedAt: null };
-  it("AC1.1: used or expired nonces are rejected; a nonce is single-use", () => {
-    expect(checkNonce(stored, { address, purpose: "login" }, new Date("2026-11-04T10:05:00Z"))).toBe("ok");
-    expect(checkNonce({ ...stored, usedAt: "2026-11-04T10:01:00Z" }, { address, purpose: "login" }, new Date("2026-11-04T10:05:00Z"))).toBe("used");
-    expect(checkNonce(stored, { address, purpose: "login" }, new Date("2026-11-04T10:10:00Z"))).toBe("expired");
-    expect(checkNonce(stored, { address: bs58.encode(other.publicKey), purpose: "login" }, new Date("2026-11-04T10:05:00Z"))).toBe("address_mismatch");
-    expect(checkNonce(stored, { address, purpose: "link_pumpfun" }, new Date("2026-11-04T10:05:00Z"))).toBe("purpose_mismatch");
+  it("AC1.1: used or expired nonces are rejected; a nonce is single-use; address compare is case-insensitive", () => {
+    expect(checkNonce(stored, { address }, new Date("2026-11-04T10:05:00Z"))).toBe("ok");
+    expect(checkNonce(stored, { address: account.address }, new Date("2026-11-04T10:05:00Z"))).toBe("ok");
+    expect(checkNonce({ ...stored, usedAt: "2026-11-04T10:01:00Z" }, { address }, new Date("2026-11-04T10:05:00Z"))).toBe("used");
+    expect(checkNonce(stored, { address }, new Date("2026-11-04T10:10:00Z"))).toBe("expired");
+    expect(checkNonce(stored, { address: other.address }, new Date("2026-11-04T10:05:00Z"))).toBe("address_mismatch");
+    expect(checkNonce({ ...stored, purpose: "link_pumpfun" as unknown as "login" }, { address }, new Date("2026-11-04T10:05:00Z"))).toBe("purpose_mismatch");
   });
 });

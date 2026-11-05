@@ -4,7 +4,7 @@
  * Idempotency at the DB: PK (day, address); here: buildSnapshot is deterministic and
  * payoutTransition only allows the documented state changes.
  */
-import type { PayoutStatus, WalletAggregate } from "@/types/domain";
+import type { PayoutFailKind, PayoutStatus, WalletAggregate } from "@/types/domain";
 import type { PayoutMode } from "@/lib/env-types";
 import { DAILY_POOL, PAYOUT_MAX_ATTEMPTS, SHARES_PCT, TOP_N } from "@/lib/rules";
 import { selectPoolEligible, type PoolExclusion } from "@/lib/antisybil";
@@ -77,15 +77,18 @@ export function rawAmount(amount: number, decimals: number): bigint {
   return BigInt(intPart + frac);
 }
 
-export type PayoutEvent = "send_ok" | "send_failed" | "confirmed" | "confirm_timeout" | "retry";
+export type PayoutEvent = "send_ok" | "send_failed" | "confirmed" | "reverted" | "nonce_conflict" | "rebroadcast" | "confirm_timeout" | "retry";
+
+/** Fail kinds that may go back to pending (ADR-13). `timeout` and `nonce_conflict` are terminal. */
+export const RETRYABLE_FAIL_KINDS: readonly PayoutFailKind[] = ["send", "reverted"];
 
 /**
  * pending → sent (send_ok) | failed (send_failed)
- * sent → confirmed (confirmed) | failed (confirm_timeout)
- * failed → pending (retry, only while attempts < PAYOUT_MAX_ATTEMPTS)
+ * sent → sent (rebroadcast, same raw tx) | confirmed (confirmed) | failed (reverted | nonce_conflict | confirm_timeout)
+ * failed → pending (retry, only for fail_kind send|reverted and while attempts < PAYOUT_MAX_ATTEMPTS)
  * confirmed, dry_run → terminal
  */
-export function payoutTransition(status: PayoutStatus, event: PayoutEvent, attempts: number): PayoutStatus {
+export function payoutTransition(status: PayoutStatus, event: PayoutEvent, attempts: number, failKind: PayoutFailKind | null = null): PayoutStatus {
   switch (status) {
     case "pending":
       if (event === "send_ok") return "sent";
@@ -93,19 +96,20 @@ export function payoutTransition(status: PayoutStatus, event: PayoutEvent, attem
       break;
     case "sent":
       if (event === "confirmed") return "confirmed";
-      if (event === "confirm_timeout") return "failed";
+      if (event === "rebroadcast") return "sent";
+      if (event === "reverted" || event === "nonce_conflict" || event === "confirm_timeout") return "failed";
       break;
     case "failed":
-      if (event === "retry" && attempts < PAYOUT_MAX_ATTEMPTS) return "pending";
+      if (event === "retry" && failKind !== null && RETRYABLE_FAIL_KINDS.includes(failKind) && attempts < PAYOUT_MAX_ATTEMPTS) return "pending";
       break;
     case "confirmed":
     case "dry_run":
       break;
   }
-  throw new Error(`invalid payout transition: ${status} --${event}--> (attempts=${attempts})`);
+  throw new Error(`invalid payout transition: ${status} --${event}--> (attempts=${attempts}, fail_kind=${failKind ?? "none"})`);
 }
 
-/** A row needs a transfer only when pending; sent rows are checked, never re-sent. */
+/** A row needs a (first) transfer only when pending; sent rows are checked or re-broadcast verbatim, never re-signed. */
 export function needsTransfer(status: PayoutStatus): boolean {
   return status === "pending";
 }

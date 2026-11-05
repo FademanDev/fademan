@@ -1,21 +1,22 @@
 /**
- * Sign-in message format (Sign-In-With-Solana style; template lines 396-403 plus a URI line, ARCHITECTURE §6.1).
+ * Sign-in message format (EIP-4361/SIWE-like; template lines 396-403 with "Solana" → "Robinhood Chain" per the
+ * owner's copy decision D5, plus URI and Chain ID lines, ARCHITECTURE §6.1).
  * The server REBUILDS this message from stored data and compares it byte-for-byte with what the client signed,
- * so a client cannot slip extra text into a signed message. Pure.
+ * so a client cannot slip extra text into a signed message, and the chain id is pinned. Pure.
  */
-import type { NoncePurpose } from "@/types/domain";
+import { toChecksum } from "@/lib/auth/address";
 
-/** Login statement [ASUMSI]; link statement verbatim from the template. */
-export const STATEMENTS: Record<NoncePurpose, string> = {
-  login: "Sign in to FADEMAN. No transaction, no approval.",
-  link_pumpfun: "Link this wallet's pump.fun callouts to FADEMAN.\nOnly callouts posted after this signature count.",
-};
+export const SIGN_IN_HEADER = "FADEMAN wants you to sign in with your Robinhood Chain account:";
+/** Login statement [ASUMSI]. */
+export const STATEMENT = "Sign in to FADEMAN. No transaction, no approval.";
 
 export interface SignMessageInput {
+  /** Any case; rendered as EIP-55 checksum (what wallets show). */
   address: string;
-  purpose: NoncePurpose;
   /** App origin, e.g. https://fademan.example (from NEXT_PUBLIC_APP_URL). */
   uri: string;
+  /** Target chain id (CHAIN_ID). */
+  chainId: number;
   nonce: string;
   /** ISO-8601 UTC, exactly as stored in auth_nonces.issued_at. */
   issuedAt: string;
@@ -23,12 +24,13 @@ export interface SignMessageInput {
 
 export function buildSignMessage(input: SignMessageInput): string {
   return [
-    "FADEMAN wants you to sign in with your Solana account:",
-    input.address,
+    SIGN_IN_HEADER,
+    toChecksum(input.address),
     "",
-    STATEMENTS[input.purpose],
+    STATEMENT,
     "",
     `URI: ${input.uri}`,
+    `Chain ID: ${input.chainId}`,
     `Nonce: ${input.nonce}`,
     `Issued at: ${input.issuedAt}`,
   ].join("\n");

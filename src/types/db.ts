@@ -1,9 +1,8 @@
 /** Row shapes of the Supabase tables (snake_case, as returned by PostgREST). */
-import type { CallResult, CallSource, Direction, PayoutStatus } from "@/types/domain";
+import type { CallResult, CallSource, Direction, PayoutFailKind, PayoutStatus } from "@/types/domain";
 
 export interface WalletRow {
   address: string;
-  pumpfun_linked_at: string | null;
   excluded_from_pool: boolean;
   exclusion_reason: string | null;
   created_at: string;
@@ -56,6 +55,11 @@ export interface DailyResultRow {
   amount: number | string;
   payout_status: PayoutStatus;
   tx_hash: string | null;
+  /** Dispenser nonce bound to this row (bigint column; PostgREST returns a number or string). */
+  tx_nonce: number | string | null;
+  tx_from: string | null;
+  tx_raw: string | null;
+  fail_kind: PayoutFailKind | null;
   sent_at: string | null;
   paid_at: string | null;
   attempts: number;

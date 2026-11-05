@@ -1,5 +1,5 @@
 /**
- * Shared call creation for the Call Desk and the pump.fun import (ARCHITECTURE §6.2 order, PRD F2/F6).
+ * Call creation for the Call Desk (ARCHITECTURE §6.2 order, PRD F2). The pump.fun import (F6) was removed 2026-11-06.
  * The client never supplies prices: mc_start/liq_start come from the price adapter here.
  */
 import "server-only";
@@ -7,12 +7,13 @@ import { getEnv } from "@/lib/env";
 import { ApiError } from "@/lib/http";
 import { MSG } from "@/lib/messages";
 import { getServiceClient } from "@/lib/supabase/server";
-import { getMarketAtOrNow, getMarketCached } from "@/lib/price";
-import { holdsMinimum } from "@/lib/solana";
+import { getMarketCached } from "@/lib/price";
+import { holdsMinimum } from "@/lib/chain";
 import { CALL_WINDOW_HOURS, MAX_CALLS_PER_DAY, MIN_LIQUIDITY_USD, TOKEN_COOLDOWN_HOURS } from "@/lib/rules";
 import { startOfUtcDay } from "@/lib/ranking";
 import type { CallRow, TokenRuleRow } from "@/types/db";
-import type { CallSource, Direction } from "@/types/domain";
+import type { Direction } from "@/types/domain";
+import { shortAddress } from "@/lib/format";
 
 export interface NewCallInput {
   address: string;
@@ -20,9 +21,6 @@ export interface NewCallInput {
   direction: Direction;
   confidence: number | null;
   thesis: string | null;
-  source: CallSource;
-  sourceRef: string | null;
-  /** For desk calls: now. For callouts: the time the callout was posted. */
   createdAt: Date;
 }
 
@@ -68,8 +66,8 @@ export async function hasCallOnTokenWithin(address: string, mint: string, at: Da
 export async function createCall(input: NewCallInput): Promise<CreatedCall> {
   const env = getEnv();
   const rule = await getTokenRule(input.mint);
-  const symbol = rule?.symbol ?? `${input.mint.slice(0, 4)}…${input.mint.slice(-4)}`;
-  if (env.fadeMint && input.mint === env.fadeMint) throw new ApiError(400, "token_is_fade", MSG.token_is_fade);
+  const symbol = rule?.symbol ?? shortAddress(input.mint);
+  if (env.fadeToken && input.mint.toLowerCase() === env.fadeToken) throw new ApiError(400, "token_is_fade", MSG.token_is_fade);
   if (!rule || !rule.allowed) throw new ApiError(400, "token_not_open", MSG.token_not_open(symbol));
   if (rule.blocked) throw new ApiError(400, "token_blocked", MSG.token_excluded(symbol));
 
@@ -82,7 +80,7 @@ export async function createCall(input: NewCallInput): Promise<CreatedCall> {
 
   let market;
   try {
-    market = input.source === "desk" ? await getMarketCached(input.mint) : await getMarketAtOrNow(input.mint, input.createdAt);
+    market = await getMarketCached(input.mint);
   } catch {
     throw new ApiError(502, "price_unavailable", MSG.price_unavailable);
   }
@@ -95,8 +93,8 @@ export async function createCall(input: NewCallInput): Promise<CreatedCall> {
     p_direction: input.direction,
     p_confidence: input.confidence,
     p_thesis: input.thesis,
-    p_source: input.source,
-    p_source_ref: input.sourceRef,
+    p_source: "desk",
+    p_source_ref: null,
     p_created_at: input.createdAt.toISOString(),
     p_mc_start: market.mc,
     p_liq_start: market.liq,
@@ -109,7 +107,6 @@ export async function createCall(input: NewCallInput): Promise<CreatedCall> {
   if (error) {
     if (error.message.includes("daily_limit")) throw new ApiError(429, "daily_limit", MSG.daily_limit);
     if (error.message.includes("token_cooldown")) throw new ApiError(409, "token_cooldown", MSG.token_cooldown(symbol));
-    if (error.code === "23505") throw new ApiError(409, "duplicate", MSG.co_already);
     throw new Error(`insert_call: ${error.message}`);
   }
   const call = data as CallRow;

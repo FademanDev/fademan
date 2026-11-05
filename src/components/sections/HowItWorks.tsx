@@ -9,7 +9,7 @@ import { MAX_CALLS_PER_DAY, MIN_HOLD_FADE, MIN_SETTLED } from "@/lib/rules";
 import type { MascotPose } from "@/types/domain";
 
 const STEPS: Array<{ pose: MascotPose; title: string; text: string }> = [
-  { pose: "confident", title: `Hold ${TOKEN_SYMBOL}`, text: `Connect a Solana wallet holding at least ${fmtNum(MIN_HOLD_FADE)} ${TOKEN_SYMBOL} to open the desk.` },
+  { pose: "confident", title: `Hold ${TOKEN_SYMBOL}`, text: `Connect a Robinhood Chain wallet holding at least ${fmtNum(MIN_HOLD_FADE)} ${TOKEN_SYMBOL} to open the desk.` },
   { pose: "crystal", title: "Log a call", text: `Pick a token, call UP or DOWN, set your confidence. Max ${MAX_CALLS_PER_DAY} calls per wallet per day.` },
   { pose: "waiting", title: "Fademan settles", text: "At T+24h the agent reads the on-chain price and marks the call RIGHT or WRONG." },
   { pose: "paper", title: "Worst ten get paid", text: `The daily top 10 by wrong rate (min. ${MIN_SETTLED.today} settled calls) split the airdrop pool.` },

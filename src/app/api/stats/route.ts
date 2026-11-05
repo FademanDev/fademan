@@ -1,10 +1,9 @@
 import { handle, json } from "@/lib/http";
 import { getEnv } from "@/lib/env";
 import { getServiceClient } from "@/lib/supabase/server";
-import { lastRunsAllFailed } from "@/lib/jobs";
 import { mostFadedToken } from "@/lib/score";
 import { nextDistributionAt, startOfUtcDay } from "@/lib/ranking";
-import { DAILY_POOL, MOST_FADED_MIN_CALLS, PUMPFUN_DEGRADED_FAILS } from "@/lib/rules";
+import { DAILY_POOL, MOST_FADED_MIN_CALLS } from "@/lib/rules";
 
 /** GET /api/stats — Next distribution block, crowd accuracy, most faded token, flags. */
 export const GET = handle(async () => {
@@ -13,13 +12,12 @@ export const GET = handle(async () => {
   const now = new Date();
   const todayStart = startOfUtcDay(now).toISOString();
 
-  const [settledToday, accuracy, todayCalls, lastConfirmed, lastDry, degraded] = await Promise.all([
+  const [settledToday, accuracy, todayCalls, lastConfirmed, lastDry] = await Promise.all([
     db.from("settled_calls").select("id", { count: "exact", head: true }).gte("settled_at", todayStart),
     db.rpc("crowd_accuracy", { p_window_seconds: 86_400 }),
     db.from("settled_calls").select("symbol, result").gte("settled_at", todayStart),
     db.from("daily_results").select("day, paid_at").eq("payout_status", "confirmed").order("paid_at", { ascending: false }).limit(1).maybeSingle(),
     db.from("daily_results").select("day").eq("payout_status", "dry_run").order("day", { ascending: false }).limit(1).maybeSingle(),
-    lastRunsAllFailed("import-callouts", PUMPFUN_DEGRADED_FAILS),
   ]);
 
   for (const [name, res] of [["settled_calls.count", settledToday], ["crowd_accuracy", accuracy], ["settled_calls.today", todayCalls], ["daily_results.confirmed", lastConfirmed], ["daily_results.dry_run", lastDry]] as const) {
@@ -47,6 +45,5 @@ export const GET = handle(async () => {
     nextDistributionAt: nextDistributionAt(now).toISOString(),
     serverTime: now.toISOString(),
     payoutMode: env.payoutMode,
-    pumpfunDegraded: degraded,
   });
 });

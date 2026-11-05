@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot/Mascot";
 import { ALT } from "@/components/mascot/poses";
 import { getPublicEnv } from "@/lib/public-env";
+import { toChecksum } from "@/lib/auth/address";
 import type { MascotState } from "@/lib/score";
 
 export function Hero() {
-  const { fadeMint } = getPublicEnv();
+  const { fadeToken } = getPublicEnv();
+  // CA box shows and copies the EIP-55 form of the $FADE contract address (empty → "Announced at launch", T2)
+  const fadeTokenDisplay = fadeToken ? toChecksum(fadeToken) : "";
   const [copied, setCopied] = useState(false);
   const [state, setState] = useState<MascotState>("talk");
   const [reactKey, setReactKey] = useState(0);
@@ -20,9 +23,9 @@ export function Hero() {
   }, []);
 
   const copy = async () => {
-    if (!fadeMint) return;
+    if (!fadeToken) return;
     try {
-      await navigator.clipboard.writeText(fadeMint);
+      await navigator.clipboard.writeText(fadeTokenDisplay);
     } catch {
       const el = codeRef.current;
       if (el) {
@@ -41,7 +44,7 @@ export function Hero() {
   return (
     <header className="hero" id="top">
       <div className="hero-copy">
-        <span className="label">Fademan &amp; Co. · Solana · Est. 2026</span>
+        <span className="label">Fademan &amp; Co. · Robinhood Chain · Est. 2026</span>
         <h1>
           <span className="strike">Be right.</span>
           <br />
@@ -62,8 +65,8 @@ export function Hero() {
         </div>
         <div className="ca">
           <span className="label">CA</span>
-          <code ref={codeRef}>{fadeMint || "Announced at launch"}</code>
-          <button type="button" onClick={() => void copy()} disabled={!fadeMint} aria-live="polite">
+          <code ref={codeRef}>{fadeTokenDisplay || "Announced at launch"}</code>
+          <button type="button" onClick={() => void copy()} disabled={!fadeToken} aria-live="polite">
             {copied ? "COPIED" : "COPY"}
           </button>
         </div>

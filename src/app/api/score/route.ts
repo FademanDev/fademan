@@ -1,6 +1,6 @@
 import { ApiError, handle, json } from "@/lib/http";
 import { getServiceClient } from "@/lib/supabase/server";
-import { isBase58Address } from "@/lib/auth/verify";
+import { tryNormalizeAddress } from "@/lib/auth/address";
 import { longestWrongStreak, mostWrongAbout, verdictFor, wrongRate, wrongScore } from "@/lib/score";
 import { periodStart, rankOf } from "@/lib/ranking";
 import { amountFor } from "@/lib/distribution";
@@ -11,10 +11,10 @@ import type { Period, SettledCall } from "@/types/domain";
 /** GET /api/score?address=&period=today|week|all (default all [ASUMSI]) */
 export const GET = handle(async (req) => {
   const url = new URL(req.url);
-  const address = url.searchParams.get("address") ?? "";
+  const address = tryNormalizeAddress(url.searchParams.get("address")) ?? "";
   const periodParam = url.searchParams.get("period") ?? "all";
   const period: Period | null = periodParam === "today" || periodParam === "week" || periodParam === "all" ? periodParam : null;
-  if (!isBase58Address(address) || period === null) throw new ApiError(400, "bad_request", "Invalid address or period.");
+  if (!address || period === null) throw new ApiError(400, "bad_request", "Invalid address or period.");
 
   const db = getServiceClient();
   const from = periodStart(period, new Date());

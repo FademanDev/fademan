@@ -1,5 +1,5 @@
 /**
- * Canonical UI/API messages. Source: USER_FLOWS.md §3.2, §7.3, §14 (template text where marked).
+ * Canonical UI/API messages. Source: USER_FLOWS.md §3.2, §14 (template text where marked).
  * Numbers are interpolated from rules.ts so a T3 decision changes them in one place.
  */
 import { MAX_CALLS_PER_DAY, MIN_HOLD_FADE, MIN_LIQUIDITY_USD } from "@/lib/rules";
@@ -15,7 +15,10 @@ export const MSG = {
   auth_expired: "That sign-in request expired. Try again.",
   auth_mismatch: "Signature didn't match this wallet.",
   auth_session_expired: "Session expired. Sign in again.",
-  link_expired: "That link request expired. Try again.",
+  // wallet (USER_FLOWS §14, [ASUMSI] 2026-11-06)
+  wrong_network: "Switch your wallet to Robinhood Chain to continue.",
+  wallet_empty: "No browser wallet found.",
+  wallet_unconfigured: "Chain not configured",
   // call desk (USER_FLOWS §3.2)
   call_invalid: "Check the call: confidence 50–100, thesis up to 80 characters.",
   token_not_open: (symbol: string) => `${symbol} is not open for calls.`,
@@ -35,17 +38,6 @@ export const MSG = {
   desk_note: "Once locked, a call cannot be edited or deleted. Wrong calls count toward your rank the same way right ones do.",
   calls_left: (left: number) => `${left} of ${MAX_CALLS_PER_DAY} calls left today (UTC).`,
   bad_origin: "Request blocked: unexpected origin.",
-  // callouts (USER_FLOWS §7.3)
-  co_bad_link: "That doesn't look like a pump.fun callout link.",
-  co_not_yours: "That callout isn't from your linked wallet.",
-  co_link_first: "Link your profile first.",
-  co_already: "Already imported.",
-  co_before_link: "Posted before you linked. Only callouts after the signature count.",
-  co_same_token: "Same token inside 24h.",
-  co_daily_limit: "Daily limit reached.",
-  co_pumpfun_down: "pump.fun didn't answer. Try again later.",
-  co_already_linked: "This wallet is already linked.",
-  co_paused: "Automatic import is paused. Paste your callout link and Fademan will verify it.",
   // newsletter (USER_FLOWS §10)
   news_invalid: "Enter a full email address, like you@example.com.",
   news_ok: "You're on the list. Check your inbox to confirm.",

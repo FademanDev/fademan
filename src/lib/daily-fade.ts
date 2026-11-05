@@ -1,5 +1,6 @@
 /** The Daily Fade email content (PRD F9). Pure: given yesterday's numbers, returns subject/text/html. */
 import { TOKEN_SYMBOL } from "@/lib/brand";
+import { shortAddress } from "@/lib/format";
 
 export interface DailyFadeInput {
   day: string;
@@ -8,7 +9,6 @@ export interface DailyFadeInput {
   crowdAccuracy: number | null;
 }
 
-export const shortAddress = (a: string): string => (a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 const pct = (r: number) => `${(r * 100).toFixed(1)}%`;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 

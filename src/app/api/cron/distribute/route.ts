@@ -1,3 +1,4 @@
+import type { Address, Hex } from "viem";
 import { requireCron } from "@/lib/cron-auth";
 import { handle, json } from "@/lib/http";
 import { getEnv } from "@/lib/env";
@@ -5,13 +6,24 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { finishJob, startJob } from "@/lib/jobs";
 import { snapshotDayFor } from "@/lib/ranking";
 import { DAILY_POOL, MIN_SETTLED, PAYOUT_MAX_ATTEMPTS, SHARES_PCT } from "@/lib/rules";
-import { processPending, processSent, retryUpdate, type PayoutChain, type PayoutRow } from "@/lib/payout";
+import { PayoutRaceError, processPending, processSent, retryUpdate, type PayoutChain, type PayoutRow, type PayoutUpdate } from "@/lib/payout";
 import { logger } from "@/lib/log";
+import type { DailyResultRow } from "@/types/db";
+import type { PayoutStatus } from "@/types/domain";
+
+function toPayoutRow(r: DailyResultRow): PayoutRow {
+  return {
+    day: r.day, address: r.address, amount: Number(r.amount), payout_status: r.payout_status,
+    tx_hash: (r.tx_hash as Hex | null) ?? null, tx_nonce: r.tx_nonce === null ? null : Number(r.tx_nonce),
+    tx_from: (r.tx_from as Address | null) ?? null, tx_raw: (r.tx_raw as Hex | null) ?? null,
+    sent_at: r.sent_at, attempts: r.attempts, fail_kind: r.fail_kind,
+  };
+}
 
 /**
  * 00:05 UTC (retry 00:35). Snapshot yesterday's top 10 (idempotent in SQL), then — only when PAYOUT_MODE is
- * devnet/mainnet, which is LOCKED until Phase 4/5 — pay pending rows, confirm sent rows, retry failed rows.
- * In dry_run nothing touches a network and rows are written with payout_status = 'dry_run'.
+ * testnet/mainnet (Phase 4B/5) — process pending/sent/failed rows through the nonce-bound state machine
+ * (src/lib/payout.ts). In dry_run nothing touches a network and rows are written with payout_status = 'dry_run'.
  */
 async function run(req: Request): Promise<Response> {
   const denied = requireCron(req);
@@ -36,29 +48,50 @@ async function run(req: Request): Promise<Response> {
     const snapshotRows = Number(inserted ?? 0);
 
     const summary: Record<string, number> = { snapshot: snapshotRows };
+    const bump = (k: string) => { summary[k] = (summary[k] ?? 0) + 1; };
+
     if (env.payoutMode !== "dry_run") {
-      // LOCKED until Phase 4/5: this branch is unreachable while PAYOUT_MODE=dry_run.
-      const { createSolanaPayoutChain, parseDispenserKey } = await import("@/lib/payout-chain");
-      const chain: PayoutChain = createSolanaPayoutChain(env.heliusRpcUrl as string, parseDispenserKey(env.dispenserPrivateKey as string));
-      const mint = env.fadeMint as string;
+      // Phase 4B/5 only: unreachable while PAYOUT_MODE=dry_run (env.ts also requires CHAIN_PROVIDER=rpc here).
+      const { createEvmPayoutChain, parseDispenserKey } = await import("@/lib/chain/payout-rpc");
+      const chain: PayoutChain = createEvmPayoutChain({ rpcUrl: env.chainRpcUrl as string, chainId: env.chainId, privateKey: parseDispenserKey(env.dispenserPrivateKey as string) });
+      const token = env.fadeToken as Address;
+      logger.info("distribute.dispenser", { day, dispenser: chain.dispenser, chainId: env.chainId });
 
       const { data: rows, error: rowsErr } = await db.from("daily_results").select("*").eq("day", day).in("payout_status", ["pending", "sent", "failed"]).order("rank");
       if (rowsErr) throw new Error(`daily_results select: ${rowsErr.message}`);
-      for (const row of (rows ?? []) as PayoutRow[]) {
-        let update = null;
-        if (row.payout_status === "failed") update = retryUpdate(row, PAYOUT_MAX_ATTEMPTS);
-        if (row.payout_status === "sent") update = await processSent(row, chain);
-        if (row.payout_status === "pending" || update?.payout_status === "pending") {
-          update = await processPending({ ...row, payout_status: "pending" }, chain, mint);
-        }
-        if (!update) continue;
-        const { error: upErr } = await db.from("daily_results").update(update).eq("day", row.day).eq("address", row.address);
-        if (upErr) {
+
+      for (const r of (rows ?? []) as DailyResultRow[]) {
+        let row = toPayoutRow(r);
+        const persist = async (update: PayoutUpdate, from: PayoutStatus): Promise<boolean> => {
+          let q = db.from("daily_results").update(update).eq("day", row.day).eq("address", row.address).eq("payout_status", from);
+          const isReservation = from === "pending" && update.payout_status === "pending" && "tx_nonce" in update && update.tx_nonce !== null;
+          if (isReservation) q = q.is("tx_nonce", null);
+          const { data, error: upErr } = await q.select("address");
+          if (upErr) throw new Error(`daily_results update: ${upErr.message}`);
+          return (data ?? []).length === 1;
+        };
+        try {
+          if (row.payout_status === "failed") {
+            const retry = retryUpdate(row, PAYOUT_MAX_ATTEMPTS);
+            if (!retry) { bump("terminal"); continue; }
+            if (!(await persist(retry, "failed"))) throw new PayoutRaceError();
+            row = { ...row, ...retry } as PayoutRow;
+          }
+          const ctx = { token, now: new Date(), persist };
+          let update: PayoutUpdate | null = null;
+          if (row.payout_status === "pending") update = await processPending(row, chain, ctx);
+          else if (row.payout_status === "sent") update = await processSent(row, chain, ctx);
+          if (update) {
+            processed += 1;
+            bump(update.payout_status);
+            if (update.payout_status === "failed") bump(`failed_${update.fail_kind}`);
+          } else {
+            bump("in_flight");
+          }
+        } catch (err) {
+          if (err instanceof PayoutRaceError) { logger.warn("distribute.race", { day, address: row.address }); bump("race"); continue; }
           failed += 1;
-          logger.error("distribute.update_failed", { day, address: row.address, err: upErr.message });
-        } else {
-          processed += 1;
-          summary[update.payout_status] = (summary[update.payout_status] ?? 0) + 1;
+          logger.error("distribute.row_failed", { day, address: row.address, err: err instanceof Error ? err.message : String(err) });
         }
       }
     }

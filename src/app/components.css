@@ -1,7 +1,7 @@
 /*
   Component CSS ported from template-fademan/index.html (lines 33-277), values unchanged,
   colours/fonts mapped to the @theme tokens in globals.css. Ids became classes:
-  #d-up/#d-down → .dir-up/.dir-down, #co-rows tr.new → tr.new. Alpha colours stay rgba (template).
+  #d-up/#d-down → .dir-up/.dir-down, tr.new kept for the feed. Alpha colours stay rgba (template).
 */
 
 .wrap{max-width:var(--container-wrap);margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -242,36 +242,26 @@ footer{padding-block:56px 72px;display:grid;gap:28px}
 }
 @media (max-width:620px){.sc-stats{grid-template-columns:1fr 1fr}}
 
-.link-steps{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.link-steps li{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border:1px solid var(--color-line);border-radius:var(--radius-panel);background:var(--color-panel);transition:border-color var(--duration-card),background var(--duration-card)}
-.link-steps li div{display:grid;gap:2px;min-width:0}
-.link-steps b{font-family:var(--font-display);font-weight:400;font-size:19px}
-.link-steps li span:not(.ls-n){font-size:13.5px;color:var(--color-muted)}
-.ls-n{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--color-brass);color:var(--color-brass);display:grid;place-items:center;font-family:var(--font-mono);font-size:13px}
-.link-steps li.active{border-color:var(--color-brass)}
-.link-steps li.done .ls-n{background:var(--color-brass);color:var(--color-ink)}
-.co-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:20px;align-items:start}
-.co-link{padding:22px;display:grid;gap:16px}
-.sign-msg{margin:0;font-family:var(--font-mono);font-size:12.5px;line-height:1.7;color:var(--color-ink);background:var(--color-cream);border-radius:var(--radius-paper);padding:16px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
-.sign-msg span{color:var(--color-paper-brass);font-weight:500}
-.co-status{font-size:14px;color:var(--color-muted);min-height:1.5em}
-.co-status.ok{color:var(--color-right)} .co-status.err{color:var(--color-wrong)}
-.co-table{min-width:600px}
-.co-table td:first-child{font-family:var(--font-body);font-weight:600}
-.co-empty{color:var(--color-muted);font-family:var(--font-body)!important;white-space:normal!important;padding:28px 18px!important}
 .pill{display:inline-block;font-family:var(--font-mono);font-size:11px;font-weight:500;letter-spacing:.1em;border:1px solid currentColor;border-radius:999px;padding:2px 9px}
 .pill.right{color:var(--color-right)} .pill.wrong{color:var(--color-wrong)} .pill.void{color:var(--color-muted)} .pill.open{color:var(--color-brass)} .pill.ex{color:var(--color-muted);border-style:dashed}
 tr.new{animation:in var(--duration-in) ease-out}
-.co-manual{display:grid;gap:10px;padding:16px 18px;border-top:1px solid var(--color-line)}
-.co-manual form{display:flex;gap:10px;flex-wrap:wrap}
-.co-manual input{flex:1 1 240px}
-.co-rules{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:28px}
-.co-rules div{display:grid;gap:6px;align-content:start;padding-top:14px;border-top:1px solid var(--color-brass)}
-.co-rules b{font-family:var(--font-display);font-weight:400;font-size:18px;line-height:1.2}
-.co-rules span{font-size:13.5px;color:var(--color-body-dim)}
-@media (max-width:1000px){.co-rules{grid-template-columns:repeat(3,1fr)}}
-@media (max-width:900px){.co-grid{grid-template-columns:1fr}.link-steps{grid-template-columns:1fr}}
-@media (max-width:620px){.co-rules{grid-template-columns:1fr 1fr}}
+
+/* wallet modal (DESIGN_SYSTEM §3.15; replaces the Solana adapter restyle) */
+.wallet-modal{position:relative;width:100%;max-width:420px;padding:22px 22px 20px;border-color:var(--color-brass)}
+.wallet-modal h3{font-size:22px;margin:0 0 4px}
+.wallet-modal .sub{font-size:13.5px;color:var(--color-muted);margin:0 0 16px}
+.wallet-modal .close{position:absolute;top:8px;right:12px;background:none;border:0;color:var(--color-muted);font:inherit;font-size:22px;line-height:1;cursor:pointer}
+.wallet-modal .close:hover{color:var(--color-cream)}
+.wallet-list{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.wallet-item{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--color-line);border-radius:var(--radius-field);background:var(--color-felt);color:var(--color-cream);font:inherit;text-align:left;cursor:pointer;transition:border-color var(--duration-fast),background var(--duration-fast)}
+.wallet-item:hover,.wallet-item:focus-visible{border-color:var(--color-brass);background:var(--color-felt-hi);outline:none}
+.wallet-item:disabled{opacity:.5;cursor:default}
+.wallet-item img,.wallet-ico{width:24px;height:24px;border-radius:6px;flex:none}
+.wallet-ico{border:1px dashed var(--color-line)}
+.wallet-text{display:grid;gap:2px}
+.wallet-text b{font-weight:600;font-size:14.5px}
+.wallet-text span{font-size:12.5px;color:var(--color-muted)}
+.wallet-empty{color:var(--color-muted);font-size:14px;margin:0 0 12px}
 
 /* nav connect state */
 .wallet-menu{position:relative}

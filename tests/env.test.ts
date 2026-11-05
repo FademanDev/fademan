@@ -7,13 +7,15 @@ const base: RawEnv = {
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
   SUPABASE_SERVICE_ROLE_KEY: "service",
   NEXT_PUBLIC_APP_URL: "http://localhost:3000",
-  NEXT_PUBLIC_FADE_MINT: "",
-  SOLANA_PROVIDER: "mock",
-  HELIUS_RPC_URL: "",
-  SOLANA_DISPENSER_PRIVATE_KEY: "",
+  CHAIN_PROVIDER: "mock",
+  CHAIN_ID: "46630",
+  NEXT_PUBLIC_CHAIN_ID: "46630",
+  CHAIN_RPC_URL: "",
+  NEXT_PUBLIC_FADE_TOKEN: "",
+  DISPENSER_PRIVATE_KEY: "",
   PAYOUT_MODE: "dry_run",
+  NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: "",
   PRICE_PROVIDER: "mock",
-  PRICE_API_KEY: "",
   CRON_SECRET: "cron-secret-0123456789",
   SESSION_SECRET: "session-secret-0123456789-0123456789",
   NEWSLETTER_PROVIDER: "noop",
@@ -28,50 +30,71 @@ const problemsOf = (raw: RawEnv): readonly string[] => {
     throw e;
   }
 };
-const MINT = "So11111111111111111111111111111111111111112";
-const helius = { SOLANA_PROVIDER: "helius", HELIUS_RPC_URL: "https://mainnet.helius-rpc.com/?api-key=x", NEXT_PUBLIC_FADE_MINT: MINT };
-const price = { PRICE_PROVIDER: "solana-tracker", PRICE_API_KEY: "k" };
+const TOKEN = "0xD8dA6BF26964aF9D7eEd9e03E53415D37aA96045";
+const KEY = "0x" + "ab".repeat(32);
+const rpc = { CHAIN_PROVIDER: "rpc", CHAIN_RPC_URL: "https://rpc.testnet.chain.robinhood.com", NEXT_PUBLIC_FADE_TOKEN: TOKEN };
+const price = { PRICE_PROVIDER: "dexscreener" };
+const testnet = { ...base, ...rpc, ...price, PAYOUT_MODE: "testnet", DISPENSER_PRIVATE_KEY: KEY };
 
-describe("validateEnv", () => {
-  it("accepts the Phase 1-3 mock/dry_run setup in development", () => {
+describe("validateEnv (Robinhood Chain)", () => {
+  it("accepts the Phase 4A mock/dry_run setup in development", () => {
     const env = validateEnv(base);
-    expect(env).toMatchObject({ isProduction: false, solanaProvider: "mock", priceProvider: "mock", payoutMode: "dry_run", fadeMint: null, heliusRpcUrl: null, priceApiKey: null, newsletterApiKey: null, dispenserPrivateKey: null });
+    expect(env).toMatchObject({ isProduction: false, chainProvider: "mock", chainId: 46630, chainRpcUrl: null, fadeToken: null, dispenserPrivateKey: null, priceProvider: "mock", payoutMode: "dry_run", newsletterApiKey: null });
   });
   it("lists every missing variable by NAME only, never values", () => {
     const problems = problemsOf({});
     expect(problems.length).toBeGreaterThanOrEqual(10);
     expect(problems.join("\n")).not.toContain("service");
     expect(problems).toContain("SUPABASE_SERVICE_ROLE_KEY is required");
-    expect(new EnvError(["x"]).message).toContain("x");
+    expect(problems).toContain("CHAIN_PROVIDER is required (one of: mock, rpc)");
+    expect(problems).toContain("CHAIN_ID is required (46630 testnet | 4663 mainnet)");
+    expect(problems).toContain("NEXT_PUBLIC_CHAIN_ID is required and must equal CHAIN_ID");
   });
   it("R4: mock providers are refused when NODE_ENV or VERCEL_ENV is production", () => {
-    expect(problemsOf({ ...base, NODE_ENV: "production" })).toEqual(
-      expect.arrayContaining(["SOLANA_PROVIDER=mock is not allowed in production", "PRICE_PROVIDER=mock is not allowed in production"]),
-    );
-    expect(problemsOf({ ...base, VERCEL_ENV: "production" })).toContain("SOLANA_PROVIDER=mock is not allowed in production");
-    expect(validateEnv({ ...base, NODE_ENV: "production", ...helius, ...price }).isProduction).toBe(true);
+    expect(problemsOf({ ...base, NODE_ENV: "production" })).toEqual(expect.arrayContaining(["CHAIN_PROVIDER=mock is not allowed in production", "PRICE_PROVIDER=mock is not allowed in production"]));
+    expect(problemsOf({ ...base, VERCEL_ENV: "production" })).toContain("CHAIN_PROVIDER=mock is not allowed in production");
+    expect(validateEnv({ ...base, NODE_ENV: "production", ...rpc, ...price }).isProduction).toBe(true);
   });
-  it("R4: PAYOUT_MODE other than dry_run cannot combine with any mock provider and requires helius", () => {
-    const devnet = { ...base, PAYOUT_MODE: "devnet", SOLANA_DISPENSER_PRIVATE_KEY: "key", ...price };
-    expect(problemsOf(devnet)).toEqual(expect.arrayContaining(["PAYOUT_MODE=devnet cannot be combined with a mock provider", "PAYOUT_MODE=devnet requires SOLANA_PROVIDER=helius"]));
-    expect(problemsOf({ ...base, PAYOUT_MODE: "mainnet", SOLANA_DISPENSER_PRIVATE_KEY: "key", ...helius })).toContain("PAYOUT_MODE=mainnet cannot be combined with a mock provider");
-    expect(problemsOf({ ...devnet, ...helius, HELIUS_RPC_URL: "https://devnet.helius-rpc.com/?api-key=x" })).toEqual([]);
+  it("R4: PAYOUT_MODE other than dry_run cannot combine with any mock provider and requires rpc", () => {
+    const bad = { ...base, PAYOUT_MODE: "testnet", DISPENSER_PRIVATE_KEY: KEY, ...price };
+    expect(problemsOf(bad)).toEqual(expect.arrayContaining(["PAYOUT_MODE=testnet cannot be combined with a mock provider", "PAYOUT_MODE=testnet requires CHAIN_PROVIDER=rpc"]));
+    expect(problemsOf({ ...base, PAYOUT_MODE: "mainnet", CHAIN_ID: "4663", NEXT_PUBLIC_CHAIN_ID: "4663", DISPENSER_PRIVATE_KEY: KEY, ...rpc })).toContain("PAYOUT_MODE=mainnet cannot be combined with a mock provider");
   });
-  it("R4: network/RPC mismatch is refused both ways", () => {
-    const common = { ...base, SOLANA_DISPENSER_PRIVATE_KEY: "key", ...price, ...helius };
-    expect(problemsOf({ ...common, PAYOUT_MODE: "mainnet", HELIUS_RPC_URL: "https://devnet.helius-rpc.com/?api-key=x" })).toContain("PAYOUT_MODE=mainnet cannot use a devnet HELIUS_RPC_URL");
-    expect(problemsOf({ ...common, PAYOUT_MODE: "devnet", HELIUS_RPC_URL: "https://mainnet.helius-rpc.com/?api-key=x" })).toContain("PAYOUT_MODE=devnet cannot use a mainnet HELIUS_RPC_URL");
+  it("payout mode and chain id must agree (testnet=46630, mainnet=4663)", () => {
+    expect(problemsOf({ ...testnet, CHAIN_ID: "4663", NEXT_PUBLIC_CHAIN_ID: "4663" })).toContain("PAYOUT_MODE=testnet requires CHAIN_ID=46630");
+    expect(problemsOf({ ...testnet, PAYOUT_MODE: "mainnet" })).toContain("PAYOUT_MODE=mainnet requires CHAIN_ID=4663");
+    expect(problemsOf(testnet)).toEqual([]);
+    expect(problemsOf({ ...testnet, PAYOUT_MODE: "mainnet", CHAIN_ID: "4663", NEXT_PUBLIC_CHAIN_ID: "4663", CHAIN_RPC_URL: "https://rpc.mainnet.chain.robinhood.com" })).toEqual([]);
   });
-  it("conditional requirements: dispenser key, helius url, price key, newsletter key, mint", () => {
-    expect(problemsOf({ ...base, PAYOUT_MODE: "devnet", ...helius, ...price })).toContain("SOLANA_DISPENSER_PRIVATE_KEY is required when PAYOUT_MODE is not dry_run");
-    expect(problemsOf({ ...base, SOLANA_PROVIDER: "helius", NEXT_PUBLIC_FADE_MINT: MINT })).toContain("HELIUS_RPC_URL must be an http(s) URL when SOLANA_PROVIDER=helius");
-    expect(problemsOf({ ...base, PRICE_PROVIDER: "solana-tracker" })).toContain("PRICE_API_KEY is required when PRICE_PROVIDER is not mock");
+  it("NEXT_PUBLIC_CHAIN_ID must equal CHAIN_ID; CHAIN_ID must be numeric", () => {
+    expect(problemsOf({ ...base, NEXT_PUBLIC_CHAIN_ID: "4663" })).toContain("NEXT_PUBLIC_CHAIN_ID must equal CHAIN_ID");
+    expect(problemsOf({ ...base, CHAIN_ID: "robinhood", NEXT_PUBLIC_CHAIN_ID: "robinhood" })).toContain("CHAIN_ID must be a positive integer");
+    // mock accepts any positive id [ASUMSI]; rpc only the two Robinhood ids
+    expect(problemsOf({ ...base, CHAIN_ID: "1", NEXT_PUBLIC_CHAIN_ID: "1" })).toEqual([]);
+    expect(problemsOf({ ...base, ...rpc, CHAIN_ID: "1", NEXT_PUBLIC_CHAIN_ID: "1" })).toContain("CHAIN_ID must be 4663 (mainnet) or 46630 (testnet) when CHAIN_PROVIDER=rpc");
+  });
+  it("rpc needs an RPC URL and a token address", () => {
+    expect(problemsOf({ ...base, ...rpc, CHAIN_RPC_URL: "" })).toContain("CHAIN_RPC_URL must be an http(s) URL when CHAIN_PROVIDER=rpc");
+    expect(problemsOf({ ...base, ...rpc, NEXT_PUBLIC_FADE_TOKEN: "" })).toContain("NEXT_PUBLIC_FADE_TOKEN is required when CHAIN_PROVIDER is not mock");
+  });
+  it("token address: base58 refused, mixed case stored lowercase", () => {
+    expect(problemsOf({ ...base, NEXT_PUBLIC_FADE_TOKEN: "So11111111111111111111111111111111111111112" })).toContain("NEXT_PUBLIC_FADE_TOKEN must be a 0x address (40 hex)");
+    expect(validateEnv({ ...base, NEXT_PUBLIC_FADE_TOKEN: TOKEN }).fadeToken).toBe(TOKEN.toLowerCase());
+  });
+  it("dispenser key: required outside dry_run, format checked, value never echoed", () => {
+    expect(problemsOf({ ...testnet, DISPENSER_PRIVATE_KEY: "" })).toContain("DISPENSER_PRIVATE_KEY is required when PAYOUT_MODE is not dry_run");
+    const problems = problemsOf({ ...testnet, DISPENSER_PRIVATE_KEY: "abc-not-a-key" });
+    expect(problems).toContain("DISPENSER_PRIVATE_KEY must be 0x + 64 hex");
+    expect(problems.join("\n")).not.toContain("abc-not-a-key");
+    expect(validateEnv(base).dispenserPrivateKey).toBeNull();
+    expect(validateEnv(testnet).dispenserPrivateKey).toBe(KEY);
+  });
+  it("conditional requirements: newsletter key", () => {
     expect(problemsOf({ ...base, NEWSLETTER_PROVIDER: "buttondown" })).toContain("NEWSLETTER_API_KEY is required when NEWSLETTER_PROVIDER is not noop");
-    expect(problemsOf({ ...base, ...helius, NEXT_PUBLIC_FADE_MINT: "" })).toContain("NEXT_PUBLIC_FADE_MINT is required when SOLANA_PROVIDER is not mock");
-    expect(problemsOf({ ...base, NEXT_PUBLIC_FADE_MINT: "0xdead" })).toContain("NEXT_PUBLIC_FADE_MINT must be a base58 address");
   });
   it("rejects bad enums, short secrets, and non-URLs", () => {
-    expect(problemsOf({ ...base, PAYOUT_MODE: "simulate" })).toContain("PAYOUT_MODE must be one of: dry_run, devnet, mainnet");
+    expect(problemsOf({ ...base, PAYOUT_MODE: "devnet" })).toContain("PAYOUT_MODE must be one of: dry_run, testnet, mainnet");
+    expect(problemsOf({ ...base, PRICE_PROVIDER: "solana-tracker" })).toContain("PRICE_PROVIDER must be one of: mock, dexscreener");
     expect(problemsOf({ ...base, CRON_SECRET: "short" })).toContain("CRON_SECRET must be at least 16 characters");
     expect(problemsOf({ ...base, SESSION_SECRET: "short" })).toContain("SESSION_SECRET must be at least 32 characters");
     expect(problemsOf({ ...base, NEXT_PUBLIC_APP_URL: "fademan.example" })).toContain("NEXT_PUBLIC_APP_URL must be an http(s) URL");

@@ -2,9 +2,12 @@
 
 export type Direction = "up" | "down";
 export type CallResult = "open" | "right" | "wrong" | "void" | "excluded" | "disqualified";
-export type CallSource = "desk" | "pumpfun";
-export type NoncePurpose = "login" | "link_pumpfun";
+/** `pumpfun` removed 2026-11-06 (F6 dropped with the move to Robinhood Chain). */
+export type CallSource = "desk";
+export type NoncePurpose = "login";
 export type PayoutStatus = "pending" | "sent" | "confirmed" | "failed" | "dry_run";
+/** Why a payout is `failed` (ADR-13). `timeout` and `nonce_conflict` are terminal (manual review). */
+export type PayoutFailKind = "send" | "timeout" | "reverted" | "nonce_conflict";
 export type Period = "today" | "week" | "all";
 
 export type MascotPose =

@@ -11,7 +11,7 @@ export const POST = handle(async (req) => {
   await enforceRateLimit("verify_ip", clientIp(req), MSG.rate_limited);
   await enforceRateLimit("verify_address", claim.address, MSG.rate_limited);
 
-  await consumeSignedNonce(claim, "login", MSG.auth_expired);
+  await consumeSignedNonce(claim, MSG.auth_expired);
 
   const now = new Date().toISOString();
   const { error } = await getServiceClient()

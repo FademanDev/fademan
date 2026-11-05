@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Server-side environment access for FADEMAN.
+ * Server-side environment access for FADEMAN (Robinhood Chain edition, 2026-11-06).
  *
  * Rules (CLAUDE.md "Aturan keamanan" #1, ARCHITECTURE.md §9):
  * - This is the ONLY module that reads secret env vars.
@@ -12,8 +12,9 @@ import "server-only";
  * Client-safe NEXT_PUBLIC_* values live in `src/lib/public-env.ts`.
  */
 
-import type { NewsletterProvider, PayoutMode, PriceProvider, SolanaProvider } from "@/lib/env-types";
-export type { NewsletterProvider, PayoutMode, PriceProvider, SolanaProvider };
+import type { ChainProvider, NewsletterProvider, PayoutMode, PriceProvider } from "@/lib/env-types";
+import { SUPPORTED_CHAIN_IDS, TESTNET_CHAIN_ID, MAINNET_CHAIN_ID } from "@/lib/chain/chains";
+export type { ChainProvider, NewsletterProvider, PayoutMode, PriceProvider };
 
 export interface Env {
   nodeEnv: "development" | "production" | "test";
@@ -22,14 +23,17 @@ export interface Env {
   supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
   appUrl: string;
-  /** base58 mint, or null while T2 is undecided (allowed only with SOLANA_PROVIDER=mock). */
-  fadeMint: string | null;
-  solanaProvider: SolanaProvider;
-  heliusRpcUrl: string | null;
-  dispenserPrivateKey: string | null;
+  chainProvider: ChainProvider;
+  /** Numeric chain id (CHAIN_ID). Must equal NEXT_PUBLIC_CHAIN_ID. */
+  chainId: number;
+  /** JSON-RPC URL; null while CHAIN_PROVIDER=mock. May carry an API key → secret. */
+  chainRpcUrl: string | null;
+  /** $FADE ERC-20 address, lowercase; null while T2 is undecided (allowed only with CHAIN_PROVIDER=mock). */
+  fadeToken: `0x${string}` | null;
+  /** Dispenser EOA private key (0x + 64 hex); null while PAYOUT_MODE=dry_run. Never logged. */
+  dispenserPrivateKey: `0x${string}` | null;
   payoutMode: PayoutMode;
   priceProvider: PriceProvider;
-  priceApiKey: string | null;
   cronSecret: string;
   sessionSecret: string;
   newsletterProvider: NewsletterProvider;
@@ -47,12 +51,14 @@ export class EnvError extends Error {
   }
 }
 
-const PAYOUT_MODES: readonly PayoutMode[] = ["dry_run", "devnet", "mainnet"];
-const SOLANA_PROVIDERS: readonly SolanaProvider[] = ["mock", "helius"];
-const PRICE_PROVIDERS: readonly PriceProvider[] = ["mock", "solana-tracker"];
+const PAYOUT_MODES: readonly PayoutMode[] = ["dry_run", "testnet", "mainnet"];
+const CHAIN_PROVIDERS: readonly ChainProvider[] = ["mock", "rpc"];
+const PRICE_PROVIDERS: readonly PriceProvider[] = ["mock", "dexscreener"];
 const NEWSLETTER_PROVIDERS: readonly NewsletterProvider[] = ["noop", "buttondown", "beehiiv", "mailchimp"];
 
-const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+const PRIVATE_KEY_RE = /^0x[0-9a-fA-F]{64}$/;
+const CHAIN_ID_RE = /^[1-9][0-9]{0,9}$/;
 
 function str(raw: RawEnv, name: string): string | null {
   const v = raw[name];
@@ -70,12 +76,7 @@ function isUrl(v: string): boolean {
   }
 }
 
-function oneOf<T extends string>(
-  raw: RawEnv,
-  name: string,
-  allowed: readonly T[],
-  problems: string[],
-): T | null {
+function oneOf<T extends string>(raw: RawEnv, name: string, allowed: readonly T[], problems: string[]): T | null {
   const v = str(raw, name);
   if (v === null) {
     problems.push(`${name} is required (one of: ${allowed.join(", ")})`);
@@ -96,8 +97,7 @@ export function validateEnv(raw: RawEnv): Env {
   const problems: string[] = [];
 
   const nodeEnvRaw = str(raw, "NODE_ENV");
-  const nodeEnv: Env["nodeEnv"] =
-    nodeEnvRaw === "production" || nodeEnvRaw === "test" ? nodeEnvRaw : "development";
+  const nodeEnv: Env["nodeEnv"] = nodeEnvRaw === "production" || nodeEnvRaw === "test" ? nodeEnvRaw : "development";
   const isProduction = nodeEnv === "production" || str(raw, "VERCEL_ENV") === "production";
 
   const supabaseUrl = str(raw, "NEXT_PUBLIC_SUPABASE_URL");
@@ -113,26 +113,36 @@ export function validateEnv(raw: RawEnv): Env {
   if (!appUrl || !isUrl(appUrl)) problems.push("NEXT_PUBLIC_APP_URL must be an http(s) URL");
 
   const payoutMode = oneOf(raw, "PAYOUT_MODE", PAYOUT_MODES, problems);
-  const solanaProvider = oneOf(raw, "SOLANA_PROVIDER", SOLANA_PROVIDERS, problems);
+  const chainProvider = oneOf(raw, "CHAIN_PROVIDER", CHAIN_PROVIDERS, problems);
   const priceProvider = oneOf(raw, "PRICE_PROVIDER", PRICE_PROVIDERS, problems);
   const newsletterProvider = oneOf(raw, "NEWSLETTER_PROVIDER", NEWSLETTER_PROVIDERS, problems);
 
-  const fadeMint = str(raw, "NEXT_PUBLIC_FADE_MINT");
-  if (fadeMint !== null && !BASE58_RE.test(fadeMint)) problems.push("NEXT_PUBLIC_FADE_MINT must be a base58 address");
-  // [ASUMSI] T2 undecided: mint may be empty only while the Solana provider is mocked.
-  if (fadeMint === null && solanaProvider !== "mock") problems.push("NEXT_PUBLIC_FADE_MINT is required when SOLANA_PROVIDER is not mock");
+  // --- Chain id: CHAIN_ID (server) must equal NEXT_PUBLIC_CHAIN_ID (client) ---
+  const chainIdRaw = str(raw, "CHAIN_ID");
+  let chainId: number | null = null;
+  if (chainIdRaw === null) problems.push("CHAIN_ID is required (46630 testnet | 4663 mainnet)");
+  else if (!CHAIN_ID_RE.test(chainIdRaw)) problems.push("CHAIN_ID must be a positive integer");
+  else chainId = Number(chainIdRaw);
+  const publicChainIdRaw = str(raw, "NEXT_PUBLIC_CHAIN_ID");
+  if (publicChainIdRaw === null) problems.push("NEXT_PUBLIC_CHAIN_ID is required and must equal CHAIN_ID");
+  else if (chainIdRaw !== null && publicChainIdRaw !== chainIdRaw) problems.push("NEXT_PUBLIC_CHAIN_ID must equal CHAIN_ID");
+  // [ASUMSI] with a mock chain any positive id is accepted (local QA); a real RPC needs a supported chain.
+  if (chainProvider === "rpc" && chainId !== null && !SUPPORTED_CHAIN_IDS.includes(chainId))
+    problems.push(`CHAIN_ID must be ${MAINNET_CHAIN_ID} (mainnet) or ${TESTNET_CHAIN_ID} (testnet) when CHAIN_PROVIDER=rpc`);
 
-  const heliusRpcUrl = str(raw, "HELIUS_RPC_URL");
-  if (solanaProvider === "helius" && (!heliusRpcUrl || !isUrl(heliusRpcUrl)))
-    problems.push("HELIUS_RPC_URL must be an http(s) URL when SOLANA_PROVIDER=helius");
+  const chainRpcUrl = str(raw, "CHAIN_RPC_URL");
+  if (chainProvider === "rpc" && (!chainRpcUrl || !isUrl(chainRpcUrl))) problems.push("CHAIN_RPC_URL must be an http(s) URL when CHAIN_PROVIDER=rpc");
 
-  const dispenserPrivateKey = str(raw, "SOLANA_DISPENSER_PRIVATE_KEY");
-  if (payoutMode !== null && payoutMode !== "dry_run" && !dispenserPrivateKey)
-    problems.push("SOLANA_DISPENSER_PRIVATE_KEY is required when PAYOUT_MODE is not dry_run");
+  const fadeTokenRaw = str(raw, "NEXT_PUBLIC_FADE_TOKEN");
+  if (fadeTokenRaw !== null && !ADDRESS_RE.test(fadeTokenRaw)) problems.push("NEXT_PUBLIC_FADE_TOKEN must be a 0x address (40 hex)");
+  // [ASUMSI] T2 undecided: the token may be empty only while the chain is mocked.
+  if (fadeTokenRaw === null && chainProvider !== null && chainProvider !== "mock") problems.push("NEXT_PUBLIC_FADE_TOKEN is required when CHAIN_PROVIDER is not mock");
 
-  const priceApiKey = str(raw, "PRICE_API_KEY");
-  if (priceProvider !== null && priceProvider !== "mock" && !priceApiKey)
-    problems.push("PRICE_API_KEY is required when PRICE_PROVIDER is not mock");
+  const dispenserRaw = str(raw, "DISPENSER_PRIVATE_KEY");
+  if (payoutMode !== null && payoutMode !== "dry_run") {
+    if (!dispenserRaw) problems.push("DISPENSER_PRIVATE_KEY is required when PAYOUT_MODE is not dry_run");
+    else if (!PRIVATE_KEY_RE.test(dispenserRaw)) problems.push("DISPENSER_PRIVATE_KEY must be 0x + 64 hex");
+  }
 
   const cronSecret = str(raw, "CRON_SECRET");
   if (!cronSecret || cronSecret.length < 16) problems.push("CRON_SECRET must be at least 16 characters");
@@ -145,17 +155,13 @@ export function validateEnv(raw: RawEnv): Env {
     problems.push("NEWSLETTER_API_KEY is required when NEWSLETTER_PROVIDER is not noop");
 
   // --- Mock/production guards (owner rule R4, ARCHITECTURE.md §9) ---
-  const anyMock = solanaProvider === "mock" || priceProvider === "mock";
-  if (isProduction && solanaProvider === "mock") problems.push("SOLANA_PROVIDER=mock is not allowed in production");
+  const anyMock = chainProvider === "mock" || priceProvider === "mock";
+  if (isProduction && chainProvider === "mock") problems.push("CHAIN_PROVIDER=mock is not allowed in production");
   if (isProduction && priceProvider === "mock") problems.push("PRICE_PROVIDER=mock is not allowed in production");
-  if (payoutMode !== null && payoutMode !== "dry_run" && anyMock)
-    problems.push(`PAYOUT_MODE=${payoutMode} cannot be combined with a mock provider`);
-  if (payoutMode !== null && payoutMode !== "dry_run" && solanaProvider !== "helius")
-    problems.push(`PAYOUT_MODE=${payoutMode} requires SOLANA_PROVIDER=helius`);
-  if (payoutMode === "mainnet" && heliusRpcUrl && /devnet/i.test(heliusRpcUrl))
-    problems.push("PAYOUT_MODE=mainnet cannot use a devnet HELIUS_RPC_URL");
-  if (payoutMode === "devnet" && heliusRpcUrl && /mainnet/i.test(heliusRpcUrl))
-    problems.push("PAYOUT_MODE=devnet cannot use a mainnet HELIUS_RPC_URL");
+  if (payoutMode !== null && payoutMode !== "dry_run" && anyMock) problems.push(`PAYOUT_MODE=${payoutMode} cannot be combined with a mock provider`);
+  if (payoutMode !== null && payoutMode !== "dry_run" && chainProvider !== "rpc") problems.push(`PAYOUT_MODE=${payoutMode} requires CHAIN_PROVIDER=rpc`);
+  if (payoutMode === "testnet" && chainId !== null && chainId !== TESTNET_CHAIN_ID) problems.push(`PAYOUT_MODE=testnet requires CHAIN_ID=${TESTNET_CHAIN_ID}`);
+  if (payoutMode === "mainnet" && chainId !== null && chainId !== MAINNET_CHAIN_ID) problems.push(`PAYOUT_MODE=mainnet requires CHAIN_ID=${MAINNET_CHAIN_ID}`);
 
   if (problems.length > 0) throw new EnvError(problems);
 
@@ -166,13 +172,13 @@ export function validateEnv(raw: RawEnv): Env {
     supabaseAnonKey: supabaseAnonKey as string,
     supabaseServiceRoleKey: supabaseServiceRoleKey as string,
     appUrl: appUrl as string,
-    fadeMint,
-    solanaProvider: solanaProvider as SolanaProvider,
-    heliusRpcUrl: solanaProvider === "helius" ? heliusRpcUrl : null,
-    dispenserPrivateKey: payoutMode === "dry_run" ? null : dispenserPrivateKey,
+    chainProvider: chainProvider as ChainProvider,
+    chainId: chainId as number,
+    chainRpcUrl: chainProvider === "rpc" ? chainRpcUrl : null,
+    fadeToken: fadeTokenRaw === null ? null : (fadeTokenRaw.toLowerCase() as `0x${string}`),
+    dispenserPrivateKey: payoutMode === "dry_run" ? null : (dispenserRaw as `0x${string}`),
     payoutMode: payoutMode as PayoutMode,
     priceProvider: priceProvider as PriceProvider,
-    priceApiKey: priceProvider === "mock" ? null : priceApiKey,
     cronSecret: cronSecret as string,
     sessionSecret: sessionSecret as string,
     newsletterProvider: newsletterProvider as NewsletterProvider,

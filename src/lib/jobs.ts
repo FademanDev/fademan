@@ -21,11 +21,3 @@ export async function finishJob(
   if (error) logger.error("job_runs.update_failed", { id, err: error.message });
   logger.info("job.finished", { id, ok: result.ok, processed: result.processed, failed: result.failed, duration_ms: Date.now() - startedAt });
 }
-
-/** True when the last `n` runs of `job` all failed (used for the pump.fun degraded flag). */
-export async function lastRunsAllFailed(job: string, n: number): Promise<boolean> {
-  const { data, error } = await getServiceClient().from("job_runs").select("ok").eq("job", job).not("finished_at", "is", null).order("started_at", { ascending: false }).limit(n);
-  if (error) throw new Error(`job_runs select: ${error.message}`);
-  if (!data || data.length < n) return false;
-  return data.every((r) => r.ok === false);
-}

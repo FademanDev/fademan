@@ -7,7 +7,7 @@ import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { useSession } from "@/components/wallet/SessionProvider";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { apiFetch } from "@/lib/client/api";
-import { isBase58Address } from "@/lib/auth/verify";
+import { isEvmAddress, normalizeAddress } from "@/lib/auth/address";
 import { fmtNum, shortAddress } from "@/lib/format";
 import { gaugeTone, shareUrl, type MascotState } from "@/lib/score";
 import type { MascotPose, Period } from "@/types/domain";
@@ -93,7 +93,7 @@ export function WrongScore() {
   const judge = (e: React.FormEvent) => {
     e.preventDefault();
     const a = other.trim();
-    if (isBase58Address(a)) setTarget(a);
+    if (isEvmAddress(a)) setTarget(normalizeAddress(a));
   };
 
   const st = data?.stats;
@@ -133,7 +133,7 @@ export function WrongScore() {
             <form onSubmit={judge} className="cta">
               <label htmlFor="judge" className="visually-hidden">Judge another wallet</label>
               <input type="text" id="judge" placeholder="Judge another wallet (paste an address)" value={other} onChange={(e) => setOther(e.target.value)} style={{ flex: "1 1 240px" }} />
-              <button className="btn" type="submit" disabled={!isBase58Address(other.trim())}>Judge</button>
+              <button className="btn" type="submit" disabled={!isEvmAddress(other.trim())}>Judge</button>
               {target && (
                 <button className="btn" type="button" onClick={() => { setTarget(null); setOther(""); }}>
                   Back to mine

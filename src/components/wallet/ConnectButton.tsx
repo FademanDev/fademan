@@ -1,22 +1,23 @@
 "use client";
-/** Nav button states (DESIGN_SYSTEM §3.5): Connect wallet → Sign in → 7xQp…k3Fa with a Sign out menu. */
-import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+/** Nav button states (DESIGN_SYSTEM §3.5): Connect wallet → Switch network → Sign in → 0xd8dA…6045 with a Sign out menu. */
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/components/wallet/SessionProvider";
+import { useWalletModal } from "@/components/wallet/WalletModalProvider";
 import { shortAddress } from "@/lib/format";
+import { MSG } from "@/lib/messages";
 
 export function ConnectButton({ className = "btn" }: { className?: string }) {
-  const { setVisible } = useWalletModal();
+  const { setOpen } = useWalletModal();
   const s = useSession();
-  const [open, setOpen] = useState(false);
+  const [open, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node)) setMenu(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -28,7 +29,7 @@ export function ConnectButton({ className = "btn" }: { className?: string }) {
   if (s.status === "authed" && s.address) {
     return (
       <div className="wallet-menu" ref={ref}>
-        <button type="button" className={className} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <button type="button" className={className} aria-haspopup="menu" aria-expanded={open} onClick={() => setMenu((v) => !v)}>
           <span className="addr">{shortAddress(s.address)}</span>
         </button>
         {open && (
@@ -41,6 +42,13 @@ export function ConnectButton({ className = "btn" }: { className?: string }) {
       </div>
     );
   }
+  if (s.status === "connected" && s.wrongNetwork) {
+    return (
+      <button type="button" className={className} onClick={() => void s.switchNetwork()} disabled={s.busy} title={MSG.wrong_network}>
+        Switch network
+      </button>
+    );
+  }
   if (s.status === "connected") {
     return (
       <button type="button" className={className} onClick={() => void s.signIn()} disabled={s.busy} aria-busy={s.busy}>
@@ -48,8 +56,9 @@ export function ConnectButton({ className = "btn" }: { className?: string }) {
       </button>
     );
   }
+  const unconfigured = s.targetChainId === null;
   return (
-    <button type="button" className={className} onClick={() => setVisible(true)} disabled={s.status === "loading"}>
+    <button type="button" className={className} onClick={() => setOpen(true)} disabled={s.status === "loading" || unconfigured} title={unconfigured ? MSG.wallet_unconfigured : undefined}>
       Connect wallet
     </button>
   );

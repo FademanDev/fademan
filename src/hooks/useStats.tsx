@@ -1,5 +1,5 @@
 "use client";
-/** Shared /api/stats poll (60 s [ASUMSI]) for Hall of Wrong, Fade Feed and Callouts. */
+/** Shared /api/stats poll (60 s [ASUMSI]) for Hall of Wrong and Fade Feed. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/client/api";
 
@@ -11,8 +11,7 @@ export interface Stats {
   mostFadedToday: { symbol: string; wrongRate: number; settled: number } | null;
   nextDistributionAt: string;
   serverTime: string;
-  payoutMode: "dry_run" | "devnet" | "mainnet";
-  pumpfunDegraded: boolean;
+  payoutMode: "dry_run" | "testnet" | "mainnet";
 }
 
 interface StatsState {

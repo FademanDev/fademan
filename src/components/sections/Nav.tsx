@@ -8,7 +8,6 @@ const LINKS = [
   ["#desk", "Call Desk"],
   ["#hall", "Hall of Wrong"],
   ["#feed", "Fade Feed"],
-  ["#callouts", "Callouts"],
   ["#score", "Wrong Score"],
   ["#cast", "The Desk"],
 ] as const;

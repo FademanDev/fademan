@@ -1,8 +1,8 @@
 # FADEMAN
 
-A 24-hour prediction arena on Solana. Holders of $FADE log their own UP/DOWN **calls** on listed tokens (or import their own pump.fun callouts). The backend **settles** every call at T+24h on market cap, keeps a **Wrong Score**, and the ten wallets with the highest **wrong rate** each UTC day split the daily airdrop. Everyone else gets a live list of who to fade.
+A 24-hour prediction arena on **Robinhood Chain** (EVM, Arbitrum Orbit L2; chain switched from Solana on 2026-11-06). Holders of the $FADE ERC-20 log their own UP/DOWN **calls** on listed tokens. The backend **settles** every call at T+24h on market cap, keeps a **Wrong Score**, and the ten wallets with the highest **wrong rate** each UTC day split the daily airdrop. Everyone else gets a live list of who to fade.
 
-This repository replaces the former REKT FABEL codebase. Mechanics, data model, API and security rules come from `docs/FADEMAN-Dev-Brief.md`; the five project documents in the root are the detailed plan.
+This repository replaces the former REKT FABEL codebase. Mechanics, data model, API and security rules come from `docs/FADEMAN-Dev-Brief.md` (read its 2026-11-06 addendum first); the five project documents in the root are the detailed plan.
 
 ## Documents
 
@@ -18,7 +18,7 @@ This repository replaces the former REKT FABEL codebase. Mechanics, data model, 
 
 ## Stack
 
-Next.js 16 (App Router, Turbopack), React 19, Tailwind 4 (`@theme` tokens in `src/app/globals.css`), Supabase (Postgres + RLS + Realtime), `@solana/web3.js` 1.x + `@solana/spl-token`, Solana wallet adapter (Phase 3), `tweetnacl` + `bs58` for server-side signature verification (Phase 2).
+Next.js 16 (App Router, Turbopack), React 19, Tailwind 4 (`@theme` tokens in `src/app/globals.css`), Supabase (Postgres + RLS + Realtime), `viem` (Robinhood Chain definitions, EIP-191 verification, ERC-20 reads and transfers), `wagmi` + `@tanstack/react-query` (wallets: EIP-6963 injected such as MetaMask and Phantom in EVM mode, WalletConnect for Robinhood Wallet) with a custom modal, DexScreener for market cap and liquidity.
 
 **3D exception.** The brief says "no 3D"; the project owner carved out one exception: the mascot. `three` + `@react-three/fiber` + `@react-three/drei` are used **only** in `src/components/mascot/`, loaded with `next/dynamic` when the section nears the viewport, with a mandatory 2D WebP fallback (no WebGL, `prefers-reduced-motion`, missing GLB, weak device). No GLB models exist yet; the site runs fully on the 2D fallback until they are added to `public/assets/mascot/3d/`.
 
@@ -27,12 +27,13 @@ Next.js 16 (App Router, Turbopack), React 19, Tailwind 4 (`@theme` tokens in `sr
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Cleanup + security (remove REKT, close the six brief findings, env validation, tooling guards) | done |
-| 2 | Backend, data, logic: migrations + RLS, wallet auth, Call Desk, settlement, score/ranking, pump.fun import, dry-run distribution, newsletter, unit tests | done (DB execution pending local Docker test) |
-| 3 | Frontend from the FADEMAN template, wallet adapter, living mascot with 2D fallback, local QA, asset spec + deploy checklist docs | done (wallet extensions and Realtime need the owner's manual test) |
-| 4 | Deploy to **devnet** (the brief uses devnet, not "testnet", as the test stage) | **locked** |
-| 5 | Deploy to mainnet | **locked** |
+| 2 | Backend, data, logic: migrations + RLS, wallet auth, Call Desk, settlement, score/ranking, dry-run distribution, newsletter, unit tests | done (Solana; migrations 0001-0003 verified on the owner's cloud project 2026-11-05) |
+| 3 | Frontend from the FADEMAN template, wallet, living mascot with 2D fallback, local QA, asset spec + deploy checklist docs | done (Solana) |
+| 4A | Code migration to Robinhood Chain (EVM): wagmi/viem wallet, EIP-191 sign-in, ERC-20 reads, DexScreener, nonce-bound payouts, migration 0004, pump.fun import removed | in progress (code done; 0004 + smoke pending the owner) |
+| 4B | Deploy to **Robinhood Chain Testnet** (chain id 46630) with real ERC-20 transfers | **locked** |
+| 5 | Deploy to mainnet (chain id 4663) | **locked** |
 
-During Phases 1-3 only `PAYOUT_MODE=dry_run` exists and nothing touches a Solana network; RPC and price sources are mocked (`SOLANA_PROVIDER=mock`, `PRICE_PROVIDER=mock`). Mock providers are refused when `NODE_ENV` or `VERCEL_ENV` is `production`.
+Through Phase 4A only `PAYOUT_MODE=dry_run` exists and the server never opens an RPC; chain and price sources are mocked (`CHAIN_PROVIDER=mock`, `PRICE_PROVIDER=mock`). Mock providers are refused when `NODE_ENV` or `VERCEL_ENV` is `production`, which is why a Vercel deploy answers 500 on every `/api/*` until Phase 4B provides real providers.
 
 ## Commands
 
@@ -50,23 +51,24 @@ npm run test       # vitest unit tests for src/lib (pure logic, env guards, payo
 
 Copy `.env.example` to `.env.local` and fill it in. Every variable is read through `src/lib/env.ts` (server) or `src/lib/public-env.ts` (`NEXT_PUBLIC_*` only). There are **no fallback values in code**: `src/instrumentation.ts` validates the environment when the server starts (names only are reported, never values). `next start` / production refuses to start if anything is missing or inconsistent. `next dev` only logs a `env.incomplete` warning and keeps serving, so the frontend can be viewed before Supabase and the secrets exist; every `/api/*` route answers 500 and the sections show their empty/error states until `.env.local` is complete. ESLint rejects `process.env.X || "..."` and any `process.env` read outside the two env modules.
 
-Never commit `.env.local`. The service-role key, Helius URL, dispenser key, cron secret and session secret are server-only.
+Never commit `.env.local`. The service-role key, RPC URL (may embed a provider key), dispenser private key, cron secret and session secret are server-only. `CHAIN_ID` and `NEXT_PUBLIC_CHAIN_ID` must be equal (46630 testnet, 4663 mainnet).
 
 ## Security notes
 
-- The previous codebase had a Helius API key hardcoded in a public repo. Rotate it in the Helius dashboard; deleting the file does not remove it from git history.
-- `.claude/settings.json` denies git, Solana CLI, Supabase cloud commands and reading `.env*` files for Claude Code sessions. It is an extra layer, not a security boundary: it matches command text only.
+- The previous (REKT) codebase had an RPC provider key hardcoded in a public repo. Rotate it at the provider; deleting the file does not remove it from git history.
+- Payouts are nonce-bound (ADR-15): the signed raw transaction is persisted before it is broadcast and re-broadcast verbatim on timeout, so a slow transaction is never paid twice; `timeout` and `nonce_conflict` rows need manual review.
+- `.claude/settings.json` denies git, Solana CLI (legacy), Supabase cloud commands and reading `.env*` files for Claude Code sessions. It is an extra layer, not a security boundary: it matches command text only.
 - Supabase migrations live in `supabase/migrations`. They are tested on a local Supabase instance (Docker) only; nothing is pushed to a cloud project from a dev session.
 
 ## API and cron
 
 Route handlers live in `src/app/api/**`. Error responses are `{ error: { code, message } }`. Every state-changing route checks the request `Origin` first, then the session cookie; every `/api/cron/*` route checks `CRON_SECRET` (`Authorization: Bearer` or `x-cron-secret`) before any work. The cron schedule lives in `vercel.crons.backup.json`; `vercel.json` ships an empty `crons` list because Vercel Hobby only allows daily jobs (see `docs/DEPLOY-CHECKLIST.md`, Hosting). Crons are not deployed in Phases 1-3; run crons locally with `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/settle`.
 
-The Supabase schema is `supabase/migrations/` (`0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`; apply in order). Test it on a local instance (`npx supabase start` then `npx supabase db reset`, needs Docker) or, when the owner provides a project, by pasting each file into the Dashboard SQL Editor; never `supabase link`/`db push` from a dev session. Rule numbers are never stored in SQL; the app passes them from `src/lib/rules.ts`.
+The Supabase schema is `supabase/migrations/` (`0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`, `0004_robinhood_chain.sql`; apply in order; 0004 requires empty tables). Test it on a local instance (`npx supabase start` then `npx supabase db reset`, needs Docker) or, when the owner provides a project, by pasting each file into the Dashboard SQL Editor; never `supabase link`/`db push` from a dev session. Rule numbers are never stored in SQL; the app passes them from `src/lib/rules.ts`.
 
 ## Frontend notes
 
-Sections are one component each in `src/components/sections/`; copy is verbatim from the template with rule numbers interpolated from `src/lib/rules.ts`. Template CSS is ported class-for-class to `src/app/components.css` on top of the `@theme` tokens. The wallet modal (`@solana/wallet-adapter-react-ui`) is restyled in `src/app/wallet.css`; Backpack connects through Wallet Standard auto-detection.
+Sections are one component each in `src/components/sections/`; copy is verbatim from the template (with the owner's 2026-11-06 substitution "Solana" → "Robinhood Chain") and rule numbers interpolated from `src/lib/rules.ts`. Template CSS is ported class-for-class to `src/app/components.css` on top of the `@theme` tokens. The wallet modal is a custom component (`src/components/wallet/WalletModal.tsx`, styles `.wallet-*` in `components.css`) listing EIP-6963 wallets and WalletConnect; `ConnectButton` shows Connect wallet → Switch network → Sign in → `0xd8dA…6045`.
 
 Mascots: `<Mascot pose size live state>` renders the WebP first (with a CSS perspective rig: pointer tilt, stacked depth, masked gloss, floating chips, floor shadow), then crossfades to a GLB scene only when the device is capable and `public/assets/mascot/3d/manifest.json` lists the pose. `?mascot=2d` forces 2D, `?mascot=placeholder` shows the procedural pipeline-check rig, and `prefers-reduced-motion` turns every animation off. See `docs/MASCOT-3D-ASSET-SPEC.md`.
 

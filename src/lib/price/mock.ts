@@ -34,7 +34,4 @@ export const mockPriceAdapter: PriceAdapter = {
   async getMarket(mint) {
     return overrides.get(mint) ?? mockMarketFor(mint, new Date());
   },
-  async getMarketAt(mint, at) {
-    return overrides.get(mint) ?? mockMarketFor(mint, at);
-  },
 };

@@ -5,7 +5,7 @@ import { MSG } from "@/lib/messages";
 import { createCall } from "@/lib/calls";
 import { buildTicket } from "@/lib/ticket";
 import { getServiceClient } from "@/lib/supabase/server";
-import { isBase58Address } from "@/lib/auth/verify";
+import { isEvmAddress, tryNormalizeAddress } from "@/lib/auth/address";
 import { CONFIDENCE_MAX, CONFIDENCE_MIN, FEED_LIMIT, THESIS_MAX_LEN } from "@/lib/rules";
 import { toPublicCall, type CallRow } from "@/types/db";
 import type { Direction } from "@/types/domain";
@@ -23,12 +23,12 @@ export const POST = handle(async (req) => {
   const session = requireSession(req);
   const body = await readJson<Body>(req);
 
-  const mint = typeof body.mint === "string" ? body.mint.trim() : "";
+  const mint = tryNormalizeAddress(body.mint) ?? "";
   const direction = body.direction === "up" || body.direction === "down" ? (body.direction as Direction) : null;
   const confidence = typeof body.confidence === "number" && Number.isInteger(body.confidence) ? body.confidence : null;
   const thesisRaw = body.thesis === undefined || body.thesis === null ? "" : typeof body.thesis === "string" ? body.thesis.trim() : null;
   if (
-    !isBase58Address(mint) || direction === null || confidence === null ||
+    !isEvmAddress(mint) || direction === null || confidence === null ||
     confidence < CONFIDENCE_MIN || confidence > CONFIDENCE_MAX ||
     thesisRaw === null || thesisRaw.length > THESIS_MAX_LEN
   ) {
@@ -43,8 +43,6 @@ export const POST = handle(async (req) => {
     direction,
     confidence,
     thesis: thesisRaw.length ? thesisRaw : null,
-    source: "desk",
-    sourceRef: null,
     createdAt: new Date(),
   });
   const call = toPublicCall(created.call);
@@ -67,10 +65,11 @@ export const POST = handle(async (req) => {
 /** GET /api/calls?address=&limit=&settled=1 — public list; calls on blocked mints are never returned. */
 export const GET = handle(async (req) => {
   const url = new URL(req.url);
-  const address = url.searchParams.get("address");
+  const addressRaw = url.searchParams.get("address");
+  const address = addressRaw === null ? null : tryNormalizeAddress(addressRaw);
   const settledOnly = url.searchParams.get("settled") === "1";
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? FEED_LIMIT) || FEED_LIMIT));
-  if (address !== null && !isBase58Address(address)) throw new ApiError(400, "bad_address", "Invalid address.");
+  if (addressRaw !== null && address === null) throw new ApiError(400, "bad_address", "Invalid address.");
 
   const db = getServiceClient();
   let q = db.from("calls").select("*").limit(limit);

@@ -3,7 +3,6 @@ import { Gloock, Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./components.css";
 import "./mascot.css";
-import "./wallet.css";
 import { BRAND_NAME, SITE_DESCRIPTION, THEME_COLOR_FELT } from "@/lib/brand";
 import { getPublicEnv } from "@/lib/public-env";
 
