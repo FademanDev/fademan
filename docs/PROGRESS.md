@@ -123,3 +123,27 @@ Chronological checkpoints so a session can resume when context is lost. Newest a
 **Note**: the owner's `.env.local` had lost `CRON_SECRET` and lacked `NEXT_PUBLIC_APP_URL` / `SESSION_SECRET` after the rename; the owner re-added them. A stale `next dev` (pre-migration code) had been holding the Next 16 single-instance lock; the owner stopped it.
 
 **Left (4A)**: owner's browser test at `http://localhost:3000` — MetaMask, Phantom (EVM mode), Robinhood Wallet via WalletConnect (needs `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`): modal lists wallets, Switch network → add chain 46630, Sign in → `0x…` pill, account change → signed out, Sign out. Then "mulai Fase 4B".
+
+## 2026-11-06 · "mulai Fase 4B" · decisions + preparation (no deploy yet)
+
+**Owner decisions**: (1) `PRICE_PROVIDER=mock` allowed with `CHAIN_PROVIDER=rpc` while `PAYOUT_MODE=testnet`, also in production; never on mainnet (`src/lib/env.ts`, `tests/env.test.ts` +1 → 123 tests). (2) Crons from **GitHub Actions**: `.github/workflows/cron.yml` (settle `*/5`, distribute `5,35 0`, newsletter `30 0`, manual dispatch; secrets `FADEMAN_APP_URL`, `FADEMAN_CRON_SECRET`); `vercel.json` stays `"crons": []`. (3) Server RPC = public `https://rpc.testnet.chain.robinhood.com`. (4) Owner deploys the test ERC-20 + dispenser via MetaMask/Remix following the new `docs/TESTNET-TOKEN-REMIX.md`. [ASUMSI] the existing cloud Supabase project (0001-0004, empty) serves as the testnet DB.
+
+**Verified**: DexScreener chain slug is `robinhood` (live pairs via `/latest/dex/search`, fields `marketCap`/`fdv`/`liquidity.usd`) → code comment and docs updated. Robinhood testnet RPC answers (chain id 46630, block ≈149.1M, gas 0.01 gwei) once the owner's VPN is on.
+
+**Finding**: from the owner's ISP every `*.robinhood.com` host (RPC, explorer, faucet, docs) is DNS-hijacked to `202.3.218.139` with an `internetbaik.telkomsel.com` certificate; Alchemy and DexScreener are not. Vercel is unaffected; the owner uses a VPN for wallet add-network/faucet/Remix. Noted in DEPLOY-CHECKLIST §0.
+
+**Docs**: DEPLOY-CHECKLIST (status unlocked, T4/RPC/Hosting rows, §1.1 secrets + guide link, §1.2 env, §1.3 step 3), README, CLAUDE.md (status, security rule 1, network rule), PRD (§8, R7, T4), ARCHITECTURE (§9, §11).
+
+**Results**: lint clean · tsc clean · build OK · 123 tests.
+
+**Next (owner)**: follow `docs/TESTNET-TOKEN-REMIX.md`; hand over contract address, dispenser address, test wallet addresses; set the Vercel env (§1.2) and GitHub secrets; redeploy. **Next (session)**: seed `token_rules` on the cloud DB, smoke the preview deploy (`/api/stats` → `payoutMode: "testnet"`), fund test wallets check, first settle/distribute cycle with a real ERC-20 transfer, explorer hash in `daily_results`.
+
+## 2026-11-07 · Phase 4B · test ERC-20 deployed by the owner (Remix, Robinhood Chain Testnet)
+
+`FadeTest` (name "FADE Test", symbol FADE, 18 decimals) at **`0x30526E9499d518048A7BeA0D54d406B78dF73B9C`**, deployer `0x29231337D18D403D307707f919c83464DE5acc24`, tx `0xf78778295bb1cc001f1db68dafac501fdfb51ec383855bd8e54abf46f0cdef2f`, block 150025641. Verified read-only via the public RPC: code present (3,554 bytes), totalSupply 1,000,000,000 FADE all held by the deployer, deployer gas ≈0.00999 ETH. Remix gotcha recorded: MetaMask's per-site network selector (bottom row `app.remix.live`) must be set to Robinhood Chain Testnet, otherwise Remix reads mainnet and shows 0 ETH.
+
+**Next (owner)**: dispenser account, token + ETH transfers, test wallets funded, addresses handed over, Vercel env + GitHub secrets.
+
+## 2026-11-07 · Phase 4B · dispenser funded
+
+Dispenser EOA **`0x08df00EB69c045091A921C4519f91a4f066422e2`** (created by the owner in MetaMask; private key goes only to the Vercel env). Verified via RPC: 500,000,000 FADE (tx `0xf7163b359f63b4cb7517c8e06f8de65d1efffa5992dc0407ffd6966217b936c4`, block 150028726), 0.004 ETH gas, nonce 0. Deployer keeps 500,000,000 FADE and ≈0.006 ETH.

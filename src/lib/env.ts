@@ -155,10 +155,13 @@ export function validateEnv(raw: RawEnv): Env {
     problems.push("NEWSLETTER_API_KEY is required when NEWSLETTER_PROVIDER is not noop");
 
   // --- Mock/production guards (owner rule R4, ARCHITECTURE.md §9) ---
-  const anyMock = chainProvider === "mock" || priceProvider === "mock";
+  // Owner decision 2026-11-06 (Phase 4B): a mock PRICE source is allowed together with a real chain while
+  // PAYOUT_MODE=testnet, because DexScreener does not index the testnet. Never on mainnet; the chain is never mocked outside dry_run.
+  const mockPriceOnTestnet = priceProvider === "mock" && payoutMode === "testnet";
   if (isProduction && chainProvider === "mock") problems.push("CHAIN_PROVIDER=mock is not allowed in production");
-  if (isProduction && priceProvider === "mock") problems.push("PRICE_PROVIDER=mock is not allowed in production");
-  if (payoutMode !== null && payoutMode !== "dry_run" && anyMock) problems.push(`PAYOUT_MODE=${payoutMode} cannot be combined with a mock provider`);
+  if (isProduction && priceProvider === "mock" && !mockPriceOnTestnet) problems.push("PRICE_PROVIDER=mock is not allowed in production (except with PAYOUT_MODE=testnet)");
+  if (payoutMode !== null && payoutMode !== "dry_run" && chainProvider === "mock") problems.push(`PAYOUT_MODE=${payoutMode} cannot be combined with a mock provider`);
+  if (payoutMode === "mainnet" && priceProvider === "mock") problems.push("PAYOUT_MODE=mainnet cannot be combined with a mock provider");
   if (payoutMode !== null && payoutMode !== "dry_run" && chainProvider !== "rpc") problems.push(`PAYOUT_MODE=${payoutMode} requires CHAIN_PROVIDER=rpc`);
   if (payoutMode === "testnet" && chainId !== null && chainId !== TESTNET_CHAIN_ID) problems.push(`PAYOUT_MODE=testnet requires CHAIN_ID=${TESTNET_CHAIN_ID}`);
   if (payoutMode === "mainnet" && chainId !== null && chainId !== MAINNET_CHAIN_ID) problems.push(`PAYOUT_MODE=mainnet requires CHAIN_ID=${MAINNET_CHAIN_ID}`);

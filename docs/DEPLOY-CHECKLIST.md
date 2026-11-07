@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Version | v2 · 2026-11-06 (v0.1 of 2026-11-04 described Solana devnet and is superseded) |
-| Status | **Document only. Phase 4B and Phase 5 are LOCKED** until the project owner writes "mulai Fase 4B" / "mulai Fase 5". Nothing here has been executed. Phase 4A (code migration to EVM: `CHAIN_PROVIDER=mock`, `PAYOUT_MODE=dry_run`, no network) is the prerequisite and is tracked in `docs/PROGRESS.md` |
+| Status | **Phase 4B UNLOCKED 2026-11-06** (owner wrote "mulai Fase 4B" after the 4A smoke passed). **Phase 5 is LOCKED** until "mulai Fase 5". Progress is tracked in `docs/PROGRESS.md` |
 
 Chain: **Robinhood Chain** (EVM, Arbitrum Orbit L2). Phase 4B proves one full cycle (call → settle → distribute with a real ERC-20 transfer) on Robinhood Chain **Testnet**; Phase 5 goes to mainnet with a small pool first. The server never connects to Robinhood Chain during 4A; 4B may use testnet only; mainnet only in Phase 5.
 
@@ -27,16 +27,16 @@ One third-party aggregator lists the testnet as 46646; the official docs say 466
 | T1 | Ticker: `$FADE` vs `$FADEMAN` / `$WRONG` (`src/lib/brand.ts` `TOKEN_SYMBOL`) | Phase 5 (copy) |
 | T2 | ERC-20 $FADE contract address on Robinhood Chain; who deploys it and how (Pons / standard deploy); fate of old $REKT and Solana $FADE holders (`NEXT_PUBLIC_FADE_TOKEN`) | Phase 4B (owner-deployed test token), Phase 5 (real token) |
 | T3 | Numbers: min hold 10,000, pool 5,000,000, shares 25/18/…/4, min liquidity $15K, void ±0.5% (`src/lib/rules.ts`) | Phase 4B |
-| T4 | **Closed 2026-11-06:** DexScreener (`PRICE_PROVIDER=dexscreener`, no key). Remaining: the DexScreener chain slug (`robinhood`) must be verified before 4B, and testnet tokens are not indexed (see [TERBUKA] in 1.2) | — |
+| T4 | **Closed 2026-11-06:** DexScreener (`PRICE_PROVIDER=dexscreener`, no key). Chain slug `robinhood` **verified** the same day against live pairs. Testnet tokens are not indexed → `PRICE_PROVIDER=mock` is allowed while `PAYOUT_MODE=testnet` (owner decision, see 1.2) | — |
 | T5 | Allowlist policy for `token_rules` (manual / automatic / both) and the initial list, keyed by 0x contract address | Phase 4B |
 | T6 | **Closed 2026-11-06:** F6 pump.fun import removed entirely; no import test exists | — |
 | T7 | Newsletter provider (`NEWSLETTER_PROVIDER`; only Buttondown is implemented) | Phase 5 |
 | T8 | Domain; fate of `rektfabel.xyz` (`NEXT_PUBLIC_APP_URL`, sign-in message URI) | Phase 4B (preview domain), Phase 5 |
 | T9 | Owner of the tragedy blocklist and the sybil review before the first payout | Phase 5 |
 | WalletConnect | WalletConnect Cloud project id (`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`), required for Robinhood Wallet (decision D7). Public value, created by the owner | Phase 4B |
-| RPC provider | `CHAIN_RPC_URL`: Alchemy app URL (`robinhood-testnet` / mainnet) or the public RPC. One URL from env with limited retries; no fallback list. **[TERBUKA]** whether the public RPC rate limit is enough for the 5-minute settle cadence | Phase 4B |
+| RPC provider | **Decided 2026-11-06 for 4B:** the public `https://rpc.testnet.chain.robinhood.com` (Alchemy in Phase 5). One URL from env with limited retries; no fallback list. **Note:** from an Indonesian ISP connection the Robinhood RPC hostnames can be DNS-hijacked ("Internet Positif" block page certificate); the Vercel server is unaffected, but the owner's browser wallet needs a VPN or DNS-over-HTTPS (1.1.1.1 / 8.8.8.8) to add/switch to chain 46630 | Phase 4B |
 | CSP | Content-Security-Policy is not set (`next.config.ts`); needs nonce/hash tuning for the custom wallet modal, the WalletConnect relay (`wss://relay.walletconnect.com`) and three.js | Phase 5 |
-| Hosting | Vercel plan vs cron frequency (settle every 5 minutes); alternative `pg_cron` + `pg_net`. **[TERBUKA]** 2026-11-04: Vercel Hobby rejects any schedule more frequent than daily, so the real schedule is parked in `vercel.crons.backup.json` and `vercel.json` ships `"crons": []`. Restore by copying the backup over `vercel.json` after upgrading to Pro, or move the schedule to `pg_cron` + `pg_net`. Do not downgrade the schedule to daily: `SETTLE_MAX_ATTEMPTS` and the T+24 h settle assume a 5-minute cadence. Since 2026-11-06 the backup holds only `settle`, `distribute`, `newsletter` | Phase 4B |
+| Hosting | Vercel plan vs cron frequency (settle every 5 minutes); alternative `pg_cron` + `pg_net`. **[TERBUKA]** 2026-11-04: Vercel Hobby rejects any schedule more frequent than daily, so the real schedule is parked in `vercel.crons.backup.json` and `vercel.json` ships `"crons": []`. **Decided 2026-11-06 for 4B: GitHub Actions** (`.github/workflows/cron.yml`, repository secrets `FADEMAN_APP_URL` and `FADEMAN_CRON_SECRET`) calls the cron routes on the same schedule; `vercel.json` keeps `"crons": []`. GitHub schedules can lag a few minutes; acceptable on testnet, reconsider Vercel Pro / `pg_cron` for mainnet. Do not downgrade the schedule to daily: `SETTLE_MAX_ATTEMPTS` and the T+24 h settle assume a 5-minute cadence. The backup holds only `settle`, `distribute`, `newsletter` | Phase 4B |
 
 ## 1. Phase 4B — Robinhood Chain testnet
 
@@ -45,7 +45,8 @@ One third-party aggregator lists the testnet as 46646; the official docs say 466
 - [ ] A **testnet dispenser EOA** (fresh key, `0x` + 64 hex) funded with testnet ETH for gas from the faucet or bridged from Sepolia. Its private key goes only into the hosting env as `DISPENSER_PRIVATE_KEY`; never into a file in this repo.
 - [ ] **Deploy a test ERC-20** (standard OpenZeppelin `ERC20`, 18 decimals) on the testnet via Remix or Foundry **outside this repo** (no Solidity/Foundry in the repo). Record the contract address and send a supply to the dispenser EOA. This address is `NEXT_PUBLIC_FADE_TOKEN` for 4B.
 - [ ] WalletConnect Cloud project id (with the preview domain in its allowed origins).
-- [ ] RPC URL: Alchemy `robinhood-testnet` app URL or the public `https://rpc.testnet.chain.robinhood.com`.
+- [ ] RPC URL: the public `https://rpc.testnet.chain.robinhood.com` (decision 2026-11-06). Follow `docs/TESTNET-TOKEN-REMIX.md` for the token, dispenser and funding steps.
+- [ ] GitHub repository secrets `FADEMAN_APP_URL` and `FADEMAN_CRON_SECRET` for `.github/workflows/cron.yml` (the workflow only runs once the repo is on GitHub with Actions enabled).
 - [ ] Supabase project for testnet (separate from production). Apply **every** file in `supabase/migrations/` in order: `0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`, **`0004_robinhood_chain.sql` (new: `0x` lowercase address CHECKs, `purpose in ('login')`, `source in ('desk')`, drop `pumpfun_linked_at`, payout columns `tx_nonce`/`tx_from`/`tx_raw`/`fail_kind`, new `daily_results_status_consistent`)**. Apply from the owner's machine or CI, or by pasting each file into the Dashboard SQL Editor; not from a dev session. If the tables already hold Solana-format rows, truncate in FK order (`daily_results, calls, auth_nonces, rate_limits, job_runs, wallets, token_rules`) or rename them to `*_solana_archive` and apply 0001-0004 fresh; never "convert" addresses. After applying, confirm with the anon key that `snapshot_day` is refused (`42501`) and that a base58 or upper-case address is rejected by `wallets_address_check`.
 - [ ] Vercel project (or other host) with a preview domain.
 - [ ] Secrets: `CRON_SECRET`, `SESSION_SECRET` (`openssl rand -hex 32` each), optional `NEWSLETTER_API_KEY`.
@@ -64,20 +65,20 @@ NEXT_PUBLIC_FADE_TOKEN=0x<test ERC-20 contract, 40 hex>
 DISPENSER_PRIVATE_KEY=<0x + 64 hex, testnet dispenser only>
 PAYOUT_MODE=testnet
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=<project id>
-PRICE_PROVIDER=dexscreener   (see [TERBUKA] below)
+PRICE_PROVIDER=mock          (testnet exception, decided 2026-11-06; dexscreener on mainnet)
 CRON_SECRET, SESSION_SECRET
 NEWSLETTER_PROVIDER=noop (or buttondown + NEWSLETTER_API_KEY)
 ```
 
 `src/lib/env.ts` refuses: mock providers in production; `CHAIN_ID` ≠ `NEXT_PUBLIC_CHAIN_ID`; `PAYOUT_MODE=testnet` with a chain id other than 46630 (`mainnet` ⇔ 4663); `PAYOUT_MODE≠dry_run` without `CHAIN_PROVIDER=rpc`; `CHAIN_PROVIDER=rpc` without `CHAIN_RPC_URL` or with an unsupported chain id; `NEXT_PUBLIC_FADE_TOKEN` not matching `^0x[0-9a-fA-F]{40}$`; `DISPENSER_PRIVATE_KEY` not matching `^0x[0-9a-fA-F]{64}$` (the value never appears in the error). The old names (`SOLANA_PROVIDER`, `HELIUS_RPC_URL`, `NEXT_PUBLIC_FADE_MINT`, `SOLANA_DISPENSER_PRIVATE_KEY`, `PRICE_API_KEY`) are gone; delete them from the host env. The server will not start until the set above is consistent.
 
-**[TERBUKA] price on testnet.** DexScreener indexes mainnet only; the test ERC-20 has no pair, so `PRICE_PROVIDER=dexscreener` cannot quote it on 46630. Options: (a) allow `PRICE_PROVIDER=mock` together with `CHAIN_PROVIDER=rpc` + `PAYOUT_MODE=testnet` (env-guard change, still forbidden on mainnet), or (b) settle manually. The plan recommends (a), mock price only while `PAYOUT_MODE=testnet`. Owner decides before 4B.
+**Price on testnet (decided 2026-11-06).** DexScreener indexes mainnet only; the test ERC-20 has no pair. `src/lib/env.ts` therefore allows `PRICE_PROVIDER=mock` together with `CHAIN_PROVIDER=rpc` while `PAYOUT_MODE=testnet`, also when `VERCEL_ENV=production`. Chain, balances and transfers are real; only market cap is the deterministic mock. `PAYOUT_MODE=mainnet` with a mock price is still refused, and the chain is never mocked outside `dry_run`.
 
 ### 1.3 Steps
 
 1. Deploy; confirm the server starts (no `EnvError` in logs) and `/api/stats` returns `payoutMode: "testnet"` (and no `pumpfunDegraded` field).
 2. Seed `token_rules` with 2-3 tokens by **lowercase 0x contract address** that the price provider can quote (or the mock, per the [TERBUKA] above); `blocked = false`, `allowed = true`. The $FADE test token itself must not be in the allowlist (`token_is_fade`).
-3. Enable crons: copy `vercel.crons.backup.json` over `vercel.json` (requires Vercel Pro; Hobby only allows daily schedules), or schedule `pg_cron` → `pg_net` POSTs with the `x-cron-secret` header. Verify `job_runs` rows appear for `settle`, `distribute`, `newsletter`.
+3. Enable crons: push the repo to GitHub, add the secrets `FADEMAN_APP_URL` and `FADEMAN_CRON_SECRET`, enable Actions; trigger `cron` once via *Run workflow* (`settle`) and verify `job_runs` rows appear for `settle`, `distribute`, `newsletter` over the next day. (`vercel.json` keeps `"crons": []`; Vercel Pro / `pg_cron` remain the mainnet alternatives.)
 4. Wallet test from the owner's machine with MetaMask, Phantom (EVM mode) and Robinhood Wallet (WalletConnect QR): with the wallet on another network the button reads "Switch network" and the add-network prompt for chain 46630 appears (`switchChain` → `wallet_addEthereumChain`); sign in (message header `FADEMAN wants you to sign in with your Robinhood Chain account:` with `Chain ID: 46630`); the pill shows the EIP-55 address as `0x…` 6…4; changing the account logs out. Log 5+ calls across wallets, wait 24 h (or temporarily lower `CALL_WINDOW_HOURS` in a testnet-only branch), confirm settle results and the feed.
 5. Let `distribute` run at 00:05 UTC: rows `pending → sent → confirmed`, each with `tx_nonce`, `tx_from` (= dispenser, lowercase), `tx_raw`, and a `tx_hash` visible at `https://explorer.testnet.chain.robinhood.com/tx/<hash>`. Check that the on-chain transfer equals `amount × 10^decimals` of the test token.
 6. Failure path: empty the dispenser (tokens or gas) for one run → the row becomes `failed` with `fail_kind` and `last_error`, `paid_at` null; refund, then confirm the 00:35 UTC retry pays it exactly once.
