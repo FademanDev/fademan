@@ -8,6 +8,7 @@ import { useSession } from "@/components/wallet/SessionProvider";
 import { ResultPill } from "@/components/ui/Pill";
 import { ApiClientError, apiFetch, postJson } from "@/lib/client/api";
 import { MSG } from "@/lib/messages";
+import { getPublicEnv } from "@/lib/public-env";
 import { CONFIDENCE_DEFAULT, CONFIDENCE_MAX, CONFIDENCE_MIN, MAX_CALLS_PER_DAY, THESIS_MAX_LEN } from "@/lib/rules";
 import { buildTicket } from "@/lib/ticket";
 import { formatMcShort, settlesIn } from "@/lib/format";
@@ -63,8 +64,10 @@ export function CallDesk() {
     };
   }, [ticket]);
 
-  const gated = s.status !== "authed";
-  const gateText = s.status === "connected" ? MSG.desk_gated_nosession : MSG.desk_gated_anon;
+  // Pre-launch: no $FADE contract configured → the desk is closed for everyone (server answers `desk_closed` too).
+  const preLaunch = !getPublicEnv().fadeToken;
+  const gated = preLaunch || s.status !== "authed";
+  const gateText = preLaunch ? MSG.desk_closed : s.status === "connected" ? MSG.desk_gated_nosession : MSG.desk_gated_anon;
 
   const loadMine = async () => {
     if (!s.address) return;
@@ -124,7 +127,7 @@ export function CallDesk() {
               <div>
                 <Mascot pose="waiting" alt="Fademan waiting with an hourglass" size="empty" chips={false} />
                 <p>{gateText}</p>
-                <ConnectButton className="btn solid" />
+                {!preLaunch && <ConnectButton className="btn solid" />}
                 {s.error && <p className="toast err" role="status">{s.error}</p>}
               </div>
             </div>

@@ -152,8 +152,41 @@ Dispenser EOA **`0x08df00EB69c045091A921C4519f91a4f066422e2`** (created by the o
 
 **Symptom**: `POST /api/auth/nonce` → `500 { code: "internal" }` on Vercel while localhost signs in. **Probe** (curl, read-only): `GET /api/tokens`, `/api/stats`, `/api/leaderboard` and `/api/auth/session` all `500 internal`. `session` only calls `getEnv()` + cookie parsing, so the cause is `EnvError` (Production env fails `validateEnv()`), not the origin guard (would be `403 bad_origin`) and not Supabase. Root cause: the owner copied `.env.local` into Vercel, i.e. `CHAIN_PROVIDER=mock` + `PAYOUT_MODE=dry_run` with `NEXT_PUBLIC_FADE_TOKEN`/`DISPENSER_PRIVATE_KEY` empty; R4 refuses mock in production. The domain also changed (`fademan-dev` → `fademan-one`), so `NEXT_PUBLIC_APP_URL` must follow.
 
-**Fix (owner, Vercel Production)**: `NEXT_PUBLIC_APP_URL=https://fademan-one.vercel.app`, `CHAIN_PROVIDER=rpc`, `CHAIN_RPC_URL=https://rpc.testnet.chain.robinhood.com`, `CHAIN_ID`/`NEXT_PUBLIC_CHAIN_ID=46630`, `NEXT_PUBLIC_FADE_TOKEN=0x30526e9499d518048a7bea0d54d406b78df73b9c` (deployed 2026-11-07, see above), `DISPENSER_PRIVATE_KEY` (exported from the MetaMask dispenser account `0x08df…22e2`), `PAYOUT_MODE=testnet` (or `dry_run` until the key is set), `PRICE_PROVIDER=mock`, `NEWSLETTER_PROVIDER=noop`; remove the unused `NEXT_PUBLIC_CONTRACT_ADDRESS` and `ADMIN_SECRET`; redeploy. `.env.local` stays `mock`/`dry_run` for local work.
+**Fix (owner, Vercel Production)**: `NEXT_PUBLIC_APP_URL=https://fademan-one.vercel.app`, `CHAIN_PROVIDER=rpc`, `CHAIN_RPC_URL=https://rpc.testnet.chain.robinhood.com`, `CHAIN_ID`/`NEXT_PUBLIC_CHAIN_ID=46630`, `NEXT_PUBLIC_FADE_TOKEN=0x30526e9499d518048a7bea0d54d406b78df73b9c` (deployed 2026-11-07, see above), `DISPENSER_PRIVATE_KEY` (exported from the MetaMask dispenser account `0x08df…22e2`), `PAYOUT_MODE=testnet`, `PRICE_PROVIDER=mock` (**not** `dry_run` + `mock`: the mock-price exception in production requires `PAYOUT_MODE=testnet`; confirmed by the owner's Vercel log 2026-11-08 showing exactly that `EnvError`; a key-less alternative is `dry_run` + `dexscreener`, sign-in only), `NEWSLETTER_PROVIDER=noop`; remove the unused `NEXT_PUBLIC_CONTRACT_ADDRESS` and `ADMIN_SECRET`; redeploy. `.env.local` stays `mock`/`dry_run` for local work.
 
 **Not done, by decision D8**: a distinct `503 env_invalid` code was considered (approved in today's plan before D8 was re-read) and **skipped**; 500 stays generic. Reopen only if the owner reverses D8. Troubleshooting note added to `docs/DEPLOY-CHECKLIST.md` §1.3 step 1 instead. No code change this checkpoint.
 
 **Next**: owner sets the env + redeploys → `curl https://fademan-one.vercel.app/api/auth/session` must return `{"address":null}`, `/api/stats` → `payoutMode`; then browser sign-in with MetaMask (message `URI: https://fademan-one.vercel.app`, `Chain ID: 46630`), seed `token_rules`, GitHub secrets `FADEMAN_APP_URL=https://fademan-one.vercel.app` + `FADEMAN_CRON_SECRET`.
+
+## 2026-11-08 · Phase 4B · Vercel env fixed, sign-in works on `fademan-one.vercel.app`
+
+Two more `EnvError`s from the Vercel log were resolved by the owner: `PRICE_PROVIDER=mock` requires `PAYOUT_MODE=testnet` (set), and `DISPENSER_PRIVATE_KEY` had received the dispenser **address** instead of the exported private key (fixed). Probe after redeploy: `/api/stats` → `payoutMode: "testnet"`, `nextDistributionAt` next 00:00 UTC; `/api/auth/session` → `{"address":null}`; `/api/tokens` → `[]` (not seeded yet). Owner confirmed wallet sign-in in the browser.
+
+**Next**: seed `token_rules` (SQL in the Supabase Dashboard, 3 mock-quotable test addresses, FADE itself excluded), fund the sign-in wallet with ≥ 10,000 FADE from the deployer, GitHub secrets `FADEMAN_APP_URL=https://fademan-one.vercel.app` + `FADEMAN_CRON_SECRET`, run the `cron` workflow once (`settle`), log the first calls, then §1.3 steps 4-8.
+
+## 2026-11-08 · Phase 4B · crons live via GitHub Actions, `token_rules` seeded
+
+**Crons**: first `cron` workflow run failed twice: (1) missing repository secrets, (2) the owner had stored `FADEMAN_APP_URL`/`FADEMAN_CRON_SECRET` under *Variables* (read as `vars.*`) while the workflow reads `secrets.*`. Moved to *Secrets* → manual `settle` run green, one new `job_runs` row on the cloud DB. Advice recorded: a cron secret that ever sat in Variables should be rotated if the repo is public or shared.
+
+**Tokens**: `/api/tokens` now lists `TEST1`/`TEST2`/`TEST3` at `0x…0001`, `0x…0002`, `0x…0003` (mock-quotable placeholders [ASUMSI], symbols chosen by the owner's seed SQL). `/api/calls` empty.
+
+**Next**: fund the sign-in wallet with ≥ 10,000 FADE from the deployer, log the first calls (§1.3 step 4), wait for T+24 h settle, first `distribute` at 00:05 UTC with a real ERC-20 transfer from the dispenser.
+
+## 2026-11-07 (UTC) · Phase 4B · first calls logged on Vercel
+
+Test wallet `0x98bc7f61cce2117b27795517abda6710f72d8991` (Phantom, EVM mode) funded with exactly 10,000 FADE + 0.02 ETH (verified via RPC; `meetsMinimumHold` is `>=`). Three calls logged through the real desk: TEST1 up (80), TEST2 down (80), TEST3 up (91), all `open`, `mcStart`/`liqStart` from the mock, `expiresAt` 2026-11-08 ≈19:26 UTC. Fade Feed shows them live.
+
+**Gap found**: `MIN_SETTLED.today = 5` while only 3 tokens are allowed and `TOKEN_COOLDOWN_HOURS = 24`, so one wallet can settle at most 3 calls per UTC day → never ranked, never paid. `wallet_aggregates` buckets by `settled_at`, so calls created on 2026-11-07 UTC settle on 2026-11-08 UTC and are snapshotted by `distribute` at 2026-11-09 00:05 UTC. Advice to the owner: seed TEST4/TEST5 (`0x…0004`, `0x…0005`, mock liquidity OK) and log 2 more calls before 2026-11-07 23:59 UTC (`MAX_CALLS_PER_DAY = 5` counts by `created_at`). A `void` result (|change| < 0.5 %) does not count as settled; with only 5 slots one void drops the wallet below the minimum. **[TERBUKA]** for testnet: allow more tokens in `token_rules` (6-8) so the cap, not the allowlist, is the limit.
+
+**Update 19:35 UTC**: owner seeded TEST4/TEST5 and logged 2 more calls (TEST4 down 85, TEST5 up 96) → 5 open calls, all created 2026-11-07 UTC, expiring 2026-11-08 19:25-19:30 UTC. **Mock forecast** (deterministic `mockMarketFor`, settle in hour 19 UTC): TEST1 −0.43 % → `void`, TEST2 right, TEST3/TEST4/TEST5 wrong → settled 4 < `MIN_SETTLED.today` 5 → wallet not ranked, no payout in the 2026-11-09 00:05 UTC snapshot (still a valid test of settle + void + gating). Workaround proposed to the owner: a second funded wallet logging 5 calls inside hour 20 UTC or 23 UTC on 2026-11-07 (forecast: no void, margins ≥ 2.7 %), so the first `distribute` pays at least one wallet. Hours 21/22 UTC have a near-void token (0.61 %, −0.56 %).
+
+
+## 2026-11-08 · "mulai Fase 5" · mainnet pre-launch mode (no CA), same Vercel + Supabase project
+
+**Owner decisions** (asked explicitly, 4 questions): Phase 5 opens today, target = mainnet live without the $FADE contract; CA installed later via env + Redeploy (Vercel needs a redeploy for any env change, so the "no redeploy" wish is not achievable; DB-stored CA declined); reuse `fademan-one` + the same Supabase project (testnet payout cycle abandoned, data purged); GitHub crons mainnet only.
+
+**Code**: `env.ts` token rule → required only when `PAYOUT_MODE≠dry_run` (was: when `CHAIN_PROVIDER≠mock`); new pure `deskClosed(env)`; `holdsMinimum` returns false pre-launch without touching RPC; `createCall` step 0 → `403 desk_closed`; `MSG.desk_closed = "The desk opens at launch."` (tape line, template); `CallDesk` gates on empty `NEXT_PUBLIC_FADE_TOKEN` (overlay text, no Connect button). Tests: `tests/env.test.ts` (+5 assertions incl. mainnet production without token, `deskClosed`). Local dev note: with `CHAIN_PROVIDER=mock` set any 0x address in `NEXT_PUBLIC_FADE_TOKEN` to keep the local desk open (`.env.example`).
+
+**Verified**: mainnet public RPC answers `eth_chainId` = `0x1237` (4663). DexScreener chain `robinhood`: 9 pairs, one base token with liquidity ≈$108K, next ≈$15K (borderline vs `MIN_LIQUIDITY_USD`), rest < $11K → the mainnet allowlist will be tiny at launch **[TERBUKA]** (owner/Bimo).
+
+**Docs**: CLAUDE.md (status, network rule, DoD), PRD (§0 TERKUNCI, §2, §6 phases), ARCHITECTURE (env row, §6.2 step 3b, §9 note 0, phase table), USER_FLOWS (§14 `desk.closed`, §15), DEPLOY-CHECKLIST (status, new §2.0 with purge SQL, env block, verification, CA install path, untested payout paths), `.env.example`.

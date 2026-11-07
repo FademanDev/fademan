@@ -34,6 +34,8 @@ export const MSG = {
   generic: "Something broke on the desk. Nothing was locked. Try again.",
   locked: "Locked. Your call settles in 24h.",
   desk_gated_anon: `Connect a wallet holding ${n(MIN_HOLD_FADE)} ${TOKEN_SYMBOL} to open the desk.`,
+  /** Pre-launch (no $FADE contract configured). Same words as the tape's empty line (template). [ASUMSI] 2026-11-08 */
+  desk_closed: "The desk opens at launch.",
   desk_gated_nosession: "Sign in to log a call.",
   desk_note: "Once locked, a call cannot be edited or deleted. Wrong calls count toward your rank the same way right ones do.",
   calls_left: (left: number) => `${left} of ${MAX_CALLS_PER_DAY} calls left today (UTC).`,

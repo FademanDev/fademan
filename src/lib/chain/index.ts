@@ -1,6 +1,6 @@
 import "server-only";
 import type { Address } from "viem";
-import { getEnv } from "@/lib/env";
+import { deskClosed, getEnv } from "@/lib/env";
 import { mockChainReader } from "@/lib/chain/mock";
 import { createRpcReader } from "@/lib/chain/rpc";
 import { meetsMinimumHold } from "@/lib/chain/hold";
@@ -15,12 +15,14 @@ export function getChainReader(): ChainReader {
   return reader;
 }
 
-/** Placeholder token while T2 is undecided; only reachable with CHAIN_PROVIDER=mock (env.ts enforces it). */
+/** Placeholder token while T2 is undecided; only reachable with CHAIN_PROVIDER=mock (`deskClosed()` guards rpc). */
 const UNSET_TOKEN: Address = "0x0000000000000000000000000000000000000000";
 
 /** True when the wallet holds at least MIN_HOLD_FADE of the configured token (R1, re-checked at settle). */
 export async function holdsMinimum(owner: string): Promise<boolean> {
   const env = getEnv();
+  // Pre-launch (no token on a real chain): nobody meets the hold; never query the zero address over RPC.
+  if (deskClosed(env)) return false;
   const token = env.fadeToken ?? UNSET_TOKEN;
   const r = getChainReader();
   const decimals = await r.getTokenDecimals(token);

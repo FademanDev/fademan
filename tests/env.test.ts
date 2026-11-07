@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EnvError, validateEnv, type RawEnv } from "@/lib/env";
+import { EnvError, validateEnv, type RawEnv, deskClosed } from "@/lib/env";
 
 const base: RawEnv = {
   NODE_ENV: "development",
@@ -83,7 +83,17 @@ describe("validateEnv (Robinhood Chain)", () => {
   });
   it("rpc needs an RPC URL and a token address", () => {
     expect(problemsOf({ ...base, ...rpc, CHAIN_RPC_URL: "" })).toContain("CHAIN_RPC_URL must be an http(s) URL when CHAIN_PROVIDER=rpc");
-    expect(problemsOf({ ...base, ...rpc, NEXT_PUBLIC_FADE_TOKEN: "" })).toContain("NEXT_PUBLIC_FADE_TOKEN is required when CHAIN_PROVIDER is not mock");
+    // Pre-launch (2026-11-08): rpc + dry_run without a token is valid, also on mainnet in production.
+    expect(problemsOf({ ...base, ...rpc, NEXT_PUBLIC_FADE_TOKEN: "" })).toEqual([]);
+    expect(problemsOf({ ...base, ...rpc, ...price, NEXT_PUBLIC_FADE_TOKEN: "", VERCEL_ENV: "production", CHAIN_ID: "4663", NEXT_PUBLIC_CHAIN_ID: "4663", CHAIN_RPC_URL: "https://rpc.mainnet.chain.robinhood.com" })).toEqual([]);
+    // deskClosed(): real chain without a token closes the desk; a mock chain never does.
+    expect(deskClosed(validateEnv({ ...base, ...rpc, NEXT_PUBLIC_FADE_TOKEN: "" }))).toBe(true);
+    expect(deskClosed(validateEnv({ ...base, ...rpc }))).toBe(false);
+    expect(deskClosed(validateEnv({ ...base }))).toBe(false);
+    expect(validateEnv({ ...base, ...rpc, NEXT_PUBLIC_FADE_TOKEN: "" }).fadeToken).toBeNull();
+    // Any payout mode transfers the token, so it is required there.
+    expect(problemsOf({ ...testnet, NEXT_PUBLIC_FADE_TOKEN: "" })).toContain("NEXT_PUBLIC_FADE_TOKEN is required when PAYOUT_MODE is not dry_run");
+    expect(problemsOf({ ...testnet, NEXT_PUBLIC_FADE_TOKEN: "", PAYOUT_MODE: "mainnet", CHAIN_ID: "4663", NEXT_PUBLIC_CHAIN_ID: "4663", CHAIN_RPC_URL: "https://rpc.mainnet.chain.robinhood.com" })).toContain("NEXT_PUBLIC_FADE_TOKEN is required when PAYOUT_MODE is not dry_run");
   });
   it("token address: base58 refused, mixed case stored lowercase", () => {
     expect(problemsOf({ ...base, NEXT_PUBLIC_FADE_TOKEN: "So11111111111111111111111111111111111111112" })).toContain("NEXT_PUBLIC_FADE_TOKEN must be a 0x address (40 hex)");

@@ -135,8 +135,10 @@ export function validateEnv(raw: RawEnv): Env {
 
   const fadeTokenRaw = str(raw, "NEXT_PUBLIC_FADE_TOKEN");
   if (fadeTokenRaw !== null && !ADDRESS_RE.test(fadeTokenRaw)) problems.push("NEXT_PUBLIC_FADE_TOKEN must be a 0x address (40 hex)");
-  // [ASUMSI] T2 undecided: the token may be empty only while the chain is mocked.
-  if (fadeTokenRaw === null && chainProvider !== null && chainProvider !== "mock") problems.push("NEXT_PUBLIC_FADE_TOKEN is required when CHAIN_PROVIDER is not mock");
+  // Pre-launch mode (owner decision 2026-11-08, Phase 5): the token may be empty while PAYOUT_MODE=dry_run, even on a
+  // real chain. The site runs with the CA box "Announced at launch" and the desk closed (`deskClosed()` → createCall
+  // answers 403 `desk_closed`, holdsMinimum → false). Any payout mode needs the token: distribute transfers it.
+  if (fadeTokenRaw === null && payoutMode !== null && payoutMode !== "dry_run") problems.push("NEXT_PUBLIC_FADE_TOKEN is required when PAYOUT_MODE is not dry_run");
 
   const dispenserRaw = str(raw, "DISPENSER_PRIVATE_KEY");
   if (payoutMode !== null && payoutMode !== "dry_run") {
@@ -195,6 +197,14 @@ let cached: Env | null = null;
 export function getEnv(): Env {
   if (cached === null) cached = validateEnv(process.env);
   return cached;
+}
+
+/**
+ * Pre-launch: a real chain without a configured $FADE token. Nobody can meet the minimum hold, so the desk is closed
+ * (`desk_closed`). With a mock chain the token is irrelevant (local QA). Pure.
+ */
+export function deskClosed(env: Pick<Env, "fadeToken" | "chainProvider">): boolean {
+  return env.fadeToken === null && env.chainProvider !== "mock";
 }
 
 /** Test hook: drop the cached value so the next `getEnv()` re-reads `process.env`. */

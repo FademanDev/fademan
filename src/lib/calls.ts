@@ -3,7 +3,7 @@
  * The client never supplies prices: mc_start/liq_start come from the price adapter here.
  */
 import "server-only";
-import { getEnv } from "@/lib/env";
+import { deskClosed, getEnv } from "@/lib/env";
 import { ApiError } from "@/lib/http";
 import { MSG } from "@/lib/messages";
 import { getServiceClient } from "@/lib/supabase/server";
@@ -65,6 +65,8 @@ export async function hasCallOnTokenWithin(address: string, mint: string, at: Da
 /** Validation order per ARCHITECTURE §6.2 (steps 4-10). Throws ApiError with canonical messages. */
 export async function createCall(input: NewCallInput): Promise<CreatedCall> {
   const env = getEnv();
+  // Step 0 (pre-launch, 2026-11-08): no $FADE token on a real chain → the desk is closed for everyone.
+  if (deskClosed(env)) throw new ApiError(403, "desk_closed", MSG.desk_closed);
   const rule = await getTokenRule(input.mint);
   const symbol = rule?.symbol ?? shortAddress(input.mint);
   if (env.fadeToken && input.mint.toLowerCase() === env.fadeToken) throw new ApiError(400, "token_is_fade", MSG.token_is_fade);

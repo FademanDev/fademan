@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Version | v2 · 2026-11-06 (v0.1 of 2026-11-04 described Solana devnet and is superseded) |
-| Status | **Phase 4B UNLOCKED 2026-11-06** (owner wrote "mulai Fase 4B" after the 4A smoke passed). **Phase 5 is LOCKED** until "mulai Fase 5". Progress is tracked in `docs/PROGRESS.md` |
+| Status | **Phase 4B UNLOCKED 2026-11-06** (owner wrote "mulai Fase 4B" after the 4A smoke passed). **Phase 5 UNLOCKED 2026-11-08** (owner: go to mainnet today without the CA; see §2.0 pre-launch mode). The testnet payout cycle was abandoned before its first settle. Progress is tracked in `docs/PROGRESS.md` |
 
 Chain: **Robinhood Chain** (EVM, Arbitrum Orbit L2). Phase 4B proves one full cycle (call → settle → distribute with a real ERC-20 transfer) on Robinhood Chain **Testnet**; Phase 5 goes to mainnet with a small pool first. The server never connects to Robinhood Chain during 4A; 4B may use testnet only; mainnet only in Phase 5.
 
@@ -91,6 +91,41 @@ NEWSLETTER_PROVIDER=noop (or buttondown + NEWSLETTER_API_KEY)
 Testnet has no real value. Rollback = disable crons, set `PAYOUT_MODE=dry_run`, redeploy. Keep the Supabase data for diagnosis (`daily_results.tx_*`, `fail_kind`, `last_error`, `job_runs`).
 
 ## 2. Phase 5 — mainnet
+
+### 2.0 Pre-launch mode (decided 2026-11-08: mainnet live before the $FADE contract exists)
+
+Owner decisions 2026-11-08: (1) Phase 5 opens now; (2) the CA is installed later via env + **Redeploy** (Vercel applies *any* env change only on redeploy, so "no redeploy" was not achievable; a DB-stored CA was declined); (3) the existing `fademan-one` Vercel project and the same Supabase project move to mainnet (testnet data purged); (4) GitHub cron secrets point at mainnet only.
+
+Code: `NEXT_PUBLIC_FADE_TOKEN` may be empty while `PAYOUT_MODE=dry_run` (`env.ts`); on a real chain without a token `deskClosed()` makes `POST /api/calls` answer `403 desk_closed` ("The desk opens at launch."), `holdsMinimum` return false without an RPC call, and the Call Desk overlay show the same line with no Connect button. The Hero CA box shows "Announced at launch". Everything else (sign-in on 4663, feed, Hall of Wrong, stats, crons, dry-run snapshots) runs normally.
+
+**Owner steps (same Vercel project):**
+
+1. Supabase SQL Editor, purge the testnet rows in FK order (the mints are mock placeholders and the wallet rows hold testnet balances):
+   ```sql
+   delete from public.daily_results; delete from public.calls; delete from public.auth_nonces;
+   delete from public.rate_limits; delete from public.job_runs; delete from public.wallets; delete from public.token_rules;
+   ```
+2. Vercel → Production env (then **Redeploy**):
+   ```
+   CHAIN_PROVIDER=rpc
+   CHAIN_ID=4663
+   NEXT_PUBLIC_CHAIN_ID=4663
+   CHAIN_RPC_URL=https://rpc.mainnet.chain.robinhood.com
+   PAYOUT_MODE=dry_run
+   PRICE_PROVIDER=dexscreener
+   NEXT_PUBLIC_FADE_TOKEN=            (delete the variable or leave it empty)
+   DISPENSER_PRIVATE_KEY=             (delete: the testnet key must never stay in a mainnet env)
+   CRON_SECRET, SESSION_SECRET        (rotate: openssl rand -hex 32; update the GitHub secret FADEMAN_CRON_SECRET)
+   NEXT_PUBLIC_APP_URL                (unchanged until the production domain, T8)
+   NEWSLETTER_PROVIDER=noop
+   ```
+3. Verify: `curl https://fademan-one.vercel.app/api/auth/session` → `{"address":null}`; `/api/stats` → `payoutMode: "dry_run"`; `/api/tokens` → `[]` until seeded; in the browser the wallet switches to chain 4663, the sign-in message says `Chain ID: 4663`, the CA box reads "Announced at launch", the desk overlay reads "The desk opens at launch." with no Connect button.
+4. `token_rules` for mainnet: only tokens with a live DexScreener pair on chain `robinhood` quote; a token without a pair is a dead market and every call on it is `excluded`. Snapshot 2026-11-08 via `/latest/dex/search`: 9 pairs on `robinhood`, a single base token above `MIN_LIQUIDITY_USD` (≈$108K liquidity), the next one at ≈$15K (borderline). **[TERBUKA]** the owner/Bimo pick the allowlist; the desk cannot open with an empty allowlist anyway.
+5. GitHub: `FADEMAN_APP_URL` unchanged, `FADEMAN_CRON_SECRET` = the rotated value. Crons now hit mainnet in dry run (settle reads DexScreener, distribute writes `dry_run` rows, no transfers).
+
+**Installing the CA later (one Redeploy):** set `NEXT_PUBLIC_FADE_TOKEN=0x<mainnet $FADE>`, add `DISPENSER_PRIVATE_KEY` of a **new mainnet dispenser** funded with a few days of pool + ETH, keep `PAYOUT_MODE=dry_run` for the 1-2 day observation of §2.2 step 1, then switch to `PAYOUT_MODE=mainnet` with a reduced `DAILY_POOL` (§2.2 step 2). Each change is an env edit + Redeploy (≈1-2 minutes, no downtime).
+
+**Not covered by the pre-launch deploy:** the "slow tx is never paid twice" test (§1.3 step 7) and the failure path (step 6) never ran on testnet. Run them on mainnet with the reduced pool before raising it, or re-run on testnet in a separate Vercel project.
 
 ### 2.1 Before
 
