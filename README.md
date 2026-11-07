@@ -30,10 +30,10 @@ Next.js 16 (App Router, Turbopack), React 19, Tailwind 4 (`@theme` tokens in `sr
 | 2 | Backend, data, logic: migrations + RLS, wallet auth, Call Desk, settlement, score/ranking, dry-run distribution, newsletter, unit tests | done (Solana; migrations 0001-0003 verified on the owner's cloud project 2026-11-05) |
 | 3 | Frontend from the FADEMAN template, wallet, living mascot with 2D fallback, local QA, asset spec + deploy checklist docs | done (Solana) |
 | 4A | Code migration to Robinhood Chain (EVM): wagmi/viem wallet, EIP-191 sign-in, ERC-20 reads, DexScreener, nonce-bound payouts, migration 0004, pump.fun import removed | in progress (code done; 0004 + smoke pending the owner) |
-| 4B | Deploy to **Robinhood Chain Testnet** (chain id 46630) with real ERC-20 transfers | **locked** |
+| 4B | Deploy to **Robinhood Chain Testnet** (chain id 46630) with real ERC-20 transfers; mock price allowed on testnet; crons via GitHub Actions | **unlocked 2026-11-06**, in progress |
 | 5 | Deploy to mainnet (chain id 4663) | **locked** |
 
-Through Phase 4A only `PAYOUT_MODE=dry_run` exists and the server never opens an RPC; chain and price sources are mocked (`CHAIN_PROVIDER=mock`, `PRICE_PROVIDER=mock`). Mock providers are refused when `NODE_ENV` or `VERCEL_ENV` is `production`, which is why a Vercel deploy answers 500 on every `/api/*` until Phase 4B provides real providers.
+Through Phase 4A only `PAYOUT_MODE=dry_run` exists and the server never opens an RPC; chain and price sources are mocked (`CHAIN_PROVIDER=mock`, `PRICE_PROVIDER=mock`). Mock providers are refused when `NODE_ENV` or `VERCEL_ENV` is `production`, with one exception decided for Phase 4B: `PRICE_PROVIDER=mock` is accepted while `PAYOUT_MODE=testnet` because DexScreener does not index the testnet.
 
 ## Commands
 
@@ -62,7 +62,7 @@ Never commit `.env.local`. The service-role key, RPC URL (may embed a provider k
 
 ## API and cron
 
-Route handlers live in `src/app/api/**`. Error responses are `{ error: { code, message } }`. Every state-changing route checks the request `Origin` first, then the session cookie; every `/api/cron/*` route checks `CRON_SECRET` (`Authorization: Bearer` or `x-cron-secret`) before any work. The cron schedule lives in `vercel.crons.backup.json`; `vercel.json` ships an empty `crons` list because Vercel Hobby only allows daily jobs (see `docs/DEPLOY-CHECKLIST.md`, Hosting). Crons are not deployed in Phases 1-3; run crons locally with `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/settle`.
+Route handlers live in `src/app/api/**`. Error responses are `{ error: { code, message } }`. Every state-changing route checks the request `Origin` first, then the session cookie; every `/api/cron/*` route checks `CRON_SECRET` (`Authorization: Bearer` or `x-cron-secret`) before any work. The cron schedule lives in `vercel.crons.backup.json`; `vercel.json` ships an empty `crons` list because Vercel Hobby only allows daily jobs (see `docs/DEPLOY-CHECKLIST.md`, Hosting). Since Phase 4B the schedule runs from GitHub Actions (`.github/workflows/cron.yml`, repository secrets `FADEMAN_APP_URL` and `FADEMAN_CRON_SECRET`); locally run a cron with `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/settle`.
 
 The Supabase schema is `supabase/migrations/` (`0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`, `0004_robinhood_chain.sql`; apply in order; 0004 requires empty tables). Test it on a local instance (`npx supabase start` then `npx supabase db reset`, needs Docker) or, when the owner provides a project, by pasting each file into the Dashboard SQL Editor; never `supabase link`/`db push` from a dev session. Rule numbers are never stored in SQL; the app passes them from `src/lib/rules.ts`.
 

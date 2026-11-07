@@ -147,3 +147,13 @@ Chronological checkpoints so a session can resume when context is lost. Newest a
 ## 2026-11-07 · Phase 4B · dispenser funded
 
 Dispenser EOA **`0x08df00EB69c045091A921C4519f91a4f066422e2`** (created by the owner in MetaMask; private key goes only to the Vercel env). Verified via RPC: 500,000,000 FADE (tx `0xf7163b359f63b4cb7517c8e06f8de65d1efffa5992dc0407ffd6966217b936c4`, block 150028726), 0.004 ETH gas, nonce 0. Deployer keeps 500,000,000 FADE and ≈0.006 ETH.
+
+## 2026-11-07 · Phase 4B · Vercel `fademan-one.vercel.app`: every `/api/*` 500 (env), diagnosed
+
+**Symptom**: `POST /api/auth/nonce` → `500 { code: "internal" }` on Vercel while localhost signs in. **Probe** (curl, read-only): `GET /api/tokens`, `/api/stats`, `/api/leaderboard` and `/api/auth/session` all `500 internal`. `session` only calls `getEnv()` + cookie parsing, so the cause is `EnvError` (Production env fails `validateEnv()`), not the origin guard (would be `403 bad_origin`) and not Supabase. Root cause: the owner copied `.env.local` into Vercel, i.e. `CHAIN_PROVIDER=mock` + `PAYOUT_MODE=dry_run` with `NEXT_PUBLIC_FADE_TOKEN`/`DISPENSER_PRIVATE_KEY` empty; R4 refuses mock in production. The domain also changed (`fademan-dev` → `fademan-one`), so `NEXT_PUBLIC_APP_URL` must follow.
+
+**Fix (owner, Vercel Production)**: `NEXT_PUBLIC_APP_URL=https://fademan-one.vercel.app`, `CHAIN_PROVIDER=rpc`, `CHAIN_RPC_URL=https://rpc.testnet.chain.robinhood.com`, `CHAIN_ID`/`NEXT_PUBLIC_CHAIN_ID=46630`, `NEXT_PUBLIC_FADE_TOKEN=0x30526e9499d518048a7bea0d54d406b78df73b9c` (deployed 2026-11-07, see above), `DISPENSER_PRIVATE_KEY` (exported from the MetaMask dispenser account `0x08df…22e2`), `PAYOUT_MODE=testnet` (or `dry_run` until the key is set), `PRICE_PROVIDER=mock`, `NEWSLETTER_PROVIDER=noop`; remove the unused `NEXT_PUBLIC_CONTRACT_ADDRESS` and `ADMIN_SECRET`; redeploy. `.env.local` stays `mock`/`dry_run` for local work.
+
+**Not done, by decision D8**: a distinct `503 env_invalid` code was considered (approved in today's plan before D8 was re-read) and **skipped**; 500 stays generic. Reopen only if the owner reverses D8. Troubleshooting note added to `docs/DEPLOY-CHECKLIST.md` §1.3 step 1 instead. No code change this checkpoint.
+
+**Next**: owner sets the env + redeploys → `curl https://fademan-one.vercel.app/api/auth/session` must return `{"address":null}`, `/api/stats` → `payoutMode`; then browser sign-in with MetaMask (message `URI: https://fademan-one.vercel.app`, `Chain ID: 46630`), seed `token_rules`, GitHub secrets `FADEMAN_APP_URL=https://fademan-one.vercel.app` + `FADEMAN_CRON_SECRET`.

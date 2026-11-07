@@ -51,9 +51,17 @@ describe("validateEnv (Robinhood Chain)", () => {
     expect(problems).toContain("NEXT_PUBLIC_CHAIN_ID is required and must equal CHAIN_ID");
   });
   it("R4: mock providers are refused when NODE_ENV or VERCEL_ENV is production", () => {
-    expect(problemsOf({ ...base, NODE_ENV: "production" })).toEqual(expect.arrayContaining(["CHAIN_PROVIDER=mock is not allowed in production", "PRICE_PROVIDER=mock is not allowed in production"]));
+    expect(problemsOf({ ...base, NODE_ENV: "production" })).toEqual(expect.arrayContaining(["CHAIN_PROVIDER=mock is not allowed in production", "PRICE_PROVIDER=mock is not allowed in production (except with PAYOUT_MODE=testnet)"]));
     expect(problemsOf({ ...base, VERCEL_ENV: "production" })).toContain("CHAIN_PROVIDER=mock is not allowed in production");
     expect(validateEnv({ ...base, NODE_ENV: "production", ...rpc, ...price }).isProduction).toBe(true);
+  });
+  it("Phase 4B exception: mock PRICE with a real chain is allowed only while PAYOUT_MODE=testnet (also in production); never the chain, never on mainnet", () => {
+    const testnetMockPrice = { ...base, ...rpc, PAYOUT_MODE: "testnet", DISPENSER_PRIVATE_KEY: KEY, PRICE_PROVIDER: "mock" };
+    expect(problemsOf(testnetMockPrice)).toEqual([]);
+    expect(problemsOf({ ...testnetMockPrice, VERCEL_ENV: "production" })).toEqual([]);
+    expect(problemsOf({ ...testnetMockPrice, CHAIN_PROVIDER: "mock" })).toEqual(expect.arrayContaining(["PAYOUT_MODE=testnet cannot be combined with a mock provider", "PAYOUT_MODE=testnet requires CHAIN_PROVIDER=rpc"]));
+    expect(problemsOf({ ...testnetMockPrice, PAYOUT_MODE: "mainnet", CHAIN_ID: "4663", NEXT_PUBLIC_CHAIN_ID: "4663", CHAIN_RPC_URL: "https://rpc.mainnet.chain.robinhood.com" })).toContain("PAYOUT_MODE=mainnet cannot be combined with a mock provider");
+    expect(problemsOf({ ...base, ...rpc, VERCEL_ENV: "production", PRICE_PROVIDER: "mock" })).toContain("PRICE_PROVIDER=mock is not allowed in production (except with PAYOUT_MODE=testnet)");
   });
   it("R4: PAYOUT_MODE other than dry_run cannot combine with any mock provider and requires rpc", () => {
     const bad = { ...base, PAYOUT_MODE: "testnet", DISPENSER_PRIVATE_KEY: KEY, ...price };

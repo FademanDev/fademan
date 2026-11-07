@@ -1,8 +1,8 @@
 /**
  * DexScreener adapter (T4 decision 2026-11-06): free, no API key, indexes Robinhood Chain mainnet pairs.
  * Defensive parsing: unknown shapes throw, never produce a fake price. The parser is pure and unit-tested.
- * TODO(decision): verify the chain slug "robinhood" against GET /token-pairs/v1/robinhood/<address> before Phase 4B.
- * The testnet (46630) has no DexScreener listing: Phase 4B uses PRICE_PROVIDER=mock there [TERBUKA].
+ * Chain slug "robinhood" verified 2026-11-06 against live pairs (GET /latest/dex/search → pairs[].chainId === "robinhood").
+ * The testnet (46630) has no DexScreener listing: Phase 4B uses PRICE_PROVIDER=mock there (owner decision 2026-11-06, env.ts exception).
  */
 import "server-only";
 import { MAINNET_CHAIN_ID } from "@/lib/chain/chains";
