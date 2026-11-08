@@ -104,6 +104,12 @@ describe("fetchAxiomCallouts", () => {
     expect(t.log.at(-1)).toBe("release");
   });
 
+  it("425 Too Early on refresh (access still valid server-side) → nothing imported this run, not an error", async () => {
+    const t = setup({ refreshToken: "r1", accessToken: null, accessExpiresAt: null }, [{ status: 425, body: {} }]);
+    expect(await fetchAxiomCallouts(t.deps, input)).toEqual([]);
+    expect(t.log).toEqual(["lease", "fetch:/refresh-access-token", "release"]);
+  });
+
   it("a challenge page (non-JSON) is a response error, never parsed", async () => {
     const t = setup({ refreshToken: "r1", accessToken: "a1", accessExpiresAt: new Date(now.getTime() + 600_000) }, [{ status: 200, contentType: "text/html" }]);
     await expect(fetchAxiomCallouts(t.deps, input)).rejects.toBeInstanceOf(AxiomResponseError);

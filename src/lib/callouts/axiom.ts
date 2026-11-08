@@ -40,6 +40,17 @@ export class AxiomResponseError extends Error {
   }
 }
 
+/**
+ * HTTP 425 "Too Early" on refresh (seen 2026-11-09 from a GitHub runner minutes after login): the access token is
+ * still valid, so Axiom refuses to rotate yet. Not a broken session: the run imports nothing and the next run retries.
+ */
+export class AxiomTooEarlyError extends Error {
+  constructor() {
+    super("axiom_refresh_too_early");
+    this.name = "AxiomTooEarlyError";
+  }
+}
+
 export interface AxiomStore {
   claimLease(provider: string, leaseSeconds: number): Promise<boolean>;
   releaseLease(provider: string): Promise<void>;
@@ -67,6 +78,7 @@ async function refresh(deps: AxiomDeps, refreshToken: string, now: Date): Promis
     body: JSON.stringify({ v: 2 }),
     cache: "no-store",
   });
+  if (res.status === 425) throw new AxiomTooEarlyError();
   if (res.status === 401 || res.status === 403) throw new AxiomSessionError(`refresh refused (HTTP ${res.status})`);
   if (!res.ok) throw new AxiomResponseError(`refresh HTTP ${res.status}`);
   const cookies = cookiesFromSetCookie(setCookieLines(res));
@@ -96,32 +108,13 @@ export async function fetchAxiomCallouts(deps: AxiomDeps, input: FetchCalloutsIn
     return [];
   }
   try {
-    let tokens = await deps.store.loadTokens(PROVIDER, deps.keyHex);
-    if (!tokens) throw new AxiomSessionError("no session seeded (scripts/seed-axiom-session.mjs)");
-
-    let refreshedNow = false;
-    if (!accessUsable(tokens.accessToken, tokens.accessExpiresAt, input.now)) {
-      tokens = await refresh(deps, tokens.refreshToken, input.now);
-      await deps.store.saveTokens(PROVIDER, deps.keyHex, tokens); // persist the rotation BEFORE use
-      refreshedNow = true;
+    return await fetchUnderLease(deps, input);
+  } catch (err) {
+    if (err instanceof AxiomTooEarlyError) {
+      logger.info("axiom.refresh_too_early", {});
+      return [];
     }
-
-    let feed = await readFeed(deps, tokens);
-    if (feed.body === null && !refreshedNow) {
-      // stored access token revoked early: one refresh, then give up
-      tokens = await refresh(deps, tokens.refreshToken, input.now);
-      await deps.store.saveTokens(PROVIDER, deps.keyHex, tokens);
-      feed = await readFeed(deps, tokens);
-    }
-    if (feed.body === null) throw new AxiomSessionError(`feed refused (HTTP ${feed.status})`);
-
-    const all = mapAxiomCallouts(feed.body);
-    if (all.length > 0) {
-      const oldest = Math.min(...all.map((c) => c.postedAt.getTime()));
-      if (oldest > input.since.getTime()) logger.warn("axiom.feed_gap", { items: all.length, oldest: new Date(oldest).toISOString(), since: input.since.toISOString() });
-    }
-    const wanted = new Set(input.wallets.map((w) => w.toLowerCase()));
-    return all.filter((c) => wanted.has(c.wallet) && c.postedAt.getTime() >= input.since.getTime());
+    throw err;
   } finally {
     try {
       await deps.store.releaseLease(PROVIDER);
@@ -129,6 +122,35 @@ export async function fetchAxiomCallouts(deps: AxiomDeps, input: FetchCalloutsIn
       logger.error("axiom.lease_release_failed", { err: err instanceof Error ? err.message : "error" });
     }
   }
+}
+
+async function fetchUnderLease(deps: AxiomDeps, input: FetchCalloutsInput): Promise<ExternalCallout[]> {
+  let tokens = await deps.store.loadTokens(PROVIDER, deps.keyHex);
+  if (!tokens) throw new AxiomSessionError("no session seeded (scripts/seed-axiom-session.mjs)");
+
+  let refreshedNow = false;
+  if (!accessUsable(tokens.accessToken, tokens.accessExpiresAt, input.now)) {
+    tokens = await refresh(deps, tokens.refreshToken, input.now);
+    await deps.store.saveTokens(PROVIDER, deps.keyHex, tokens); // persist the rotation BEFORE use
+    refreshedNow = true;
+  }
+
+  let feed = await readFeed(deps, tokens);
+  if (feed.body === null && !refreshedNow) {
+    // stored access token revoked early: one refresh, then give up
+    tokens = await refresh(deps, tokens.refreshToken, input.now);
+    await deps.store.saveTokens(PROVIDER, deps.keyHex, tokens);
+    feed = await readFeed(deps, tokens);
+  }
+  if (feed.body === null) throw new AxiomSessionError(`feed refused (HTTP ${feed.status})`);
+
+  const all = mapAxiomCallouts(feed.body);
+  if (all.length > 0) {
+    const oldest = Math.min(...all.map((c) => c.postedAt.getTime()));
+    if (oldest > input.since.getTime()) logger.warn("axiom.feed_gap", { items: all.length, oldest: new Date(oldest).toISOString(), since: input.since.toISOString() });
+  }
+  const wanted = new Set(input.wallets.map((w) => w.toLowerCase()));
+  return all.filter((c) => wanted.has(c.wallet) && c.postedAt.getTime() >= input.since.getTime());
 }
 
 export function createAxiomSource(): CalloutSource {
