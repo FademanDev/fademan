@@ -121,3 +121,35 @@ describe("axiom spike helpers (metadata only)", () => {
     expect(describeBody("<title>Just a moment...</title>", "text/html")).toEqual({ json: false, challenge: true });
   });
 });
+
+import { mapAxiomCallouts, mapAxiomItem } from "@/lib/callouts/axiom-map";
+import profileRh from "./fixtures/axiom/caller-profile.rh.json";
+import feedEth from "./fixtures/axiom/callouts-feed.eth.json";
+
+describe("mapAxiomCallouts (owner capture 2026-11-09)", () => {
+  it("caller-profile on Robinhood → one call candidate keyed by the Axiom callout id", () => {
+    expect(mapAxiomCallouts(profileRh)).toEqual([
+      {
+        ref: "0c24c4a7-f5c3-4349-9791-0df0cfd91555",
+        wallet: "0x6f802283261ffc198d6b287713ebdbe5b3560884",
+        token: "0x88888cc1c17ffcba563f418c61596b3fa2ca2e2c",
+        postedAt: new Date("2026-11-04T16:35:41.254Z"),
+        symbolHint: "INTERNET",
+      },
+    ]);
+  });
+  it("feed items from another chain, or from alias callers without a wallet, are dropped", () => {
+    expect(mapAxiomCallouts(feedEth)).toEqual([]);
+    const item = (profileRh as { activeCallouts: Record<string, unknown>[] }).activeCallouts[0];
+    expect(mapAxiomItem({ ...item, walletAddress: null })).toBeNull();
+    expect(mapAxiomItem({ ...item, kind: "repost" })).toBeNull();
+    expect(mapAxiomItem({ ...item, tokenAddress: "0x123" })).toBeNull();
+    expect(mapAxiomItem({ ...item, createdAt: "nope" })).toBeNull();
+    expect(mapAxiomItem({ ...item, kind: "callout" })?.ref).toBe(item.id);
+  });
+  it("an unknown payload shape throws instead of silently importing nothing", () => {
+    expect(() => mapAxiomCallouts({ error: "Session invalid, please login again" })).toThrow();
+    expect(() => mapAxiomCallouts("<html>")).toThrow();
+    expect(mapAxiomCallouts({ callouts: [] })).toEqual([]);
+  });
+});

@@ -156,14 +156,14 @@ Code: `NEXT_PUBLIC_FADE_TOKEN` may be empty while `PAYOUT_MODE=dry_run` (`env.ts
 Code ships dormant: with `CALLOUT_SOURCES` empty the cron `import-callouts` (every 15 min) is a no-op and the Callouts section only links wallets (disabled pre-launch). Order matters; do not skip the gate.
 
 1. **Langkah 0 (owner).** Create a dedicated Axiom account for FADEMAN and **never fund it**. Log in, DevTools → Network, and send to the dev session *without cookie values*: the request that loads Robinhood callouts (host, path, method, query; per wallet or global feed), a redacted sample response (callout id, caller wallet 0x, token CA, chain, time), and the refresh request (URL, method, what it sends and receives). Note whether `auth-refresh-token` changes after > 15 min.
-2. **Adapter.** The dev builds `src/lib/callouts/axiom.ts` + `axiom-map.ts` against that capture (fixtures in `tests/fixtures/axiom/`). Until then `CALLOUT_SOURCES=axiom` makes the job fail with `axiom_not_ready`.
-3. **Gate (owner).** GitHub → Settings → Secrets: `AXIOM_SPIKE_REFRESH_TOKEN` = the account's `auth-refresh-token` value. Actions → `axiom-spike` → Run workflow with the refresh URL/method and the callouts URL. `RESULT: PASS` = JSON callouts reached a datacenter runner with the session only. `FAIL` (challenge, 403, needs browser headers) = **Plan A stops**; keep `CALLOUT_SOURCES` empty and go to Plan B. Delete the secret afterwards (the run rotated the token).
+2. **Adapter.** Done 2026-11-09 from the capture: feed `GET https://rh-api1.axiom.trade/callouts-feed`, refresh `POST https://api10.axiom.trade/refresh-access-token` body `{"v":2}` (fixtures in `tests/fixtures/axiom/`).
+3. **Gate (owner).** GitHub → Settings → Secrets: `AXIOM_SPIKE_REFRESH_TOKEN` = the account's `auth-refresh-token` value. Actions → `axiom-spike` → Run workflow with refresh_url `https://api10.axiom.trade/refresh-access-token`, refresh_method `POST`, callouts_url `https://rh-api1.axiom.trade/callouts-feed`. `RESULT: PASS` = JSON callouts reached a datacenter runner with the session only. `FAIL` (challenge, 403, needs browser headers) = **Plan A stops**; keep `CALLOUT_SOURCES` empty and go to Plan B. Delete the secret afterwards (the run rotated the token).
 4. **Database.** SQL Editor: run the PREFLIGHT queries at the top of `supabase/migrations/0005_callout_import.sql`, then the file, then its VERIFY queries.
 5. **Env** (Vercel Production, then **Redeploy**):
    ```
    CALLOUT_SOURCES=axiom
-   AXIOM_API_BASE=<host from the capture>
-   AXIOM_REFRESH_URL=<refresh URL from the capture>
+   AXIOM_API_BASE=https://rh-api1.axiom.trade
+   AXIOM_REFRESH_URL=https://api10.axiom.trade/refresh-access-token
    INTEGRATION_TOKEN_KEY=<openssl rand -hex 32; SECRET, keep a copy in the password manager>
    ```
 6. **Seed the session.** Log in to the dedicated account again (fresh token), copy the `auth-refresh-token` value, then locally:

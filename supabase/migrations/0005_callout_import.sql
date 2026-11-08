@@ -17,7 +17,7 @@
 --   select column_name from information_schema.columns
 --   where table_schema = 'public' and ((table_name = 'calls' and column_name = 'source_created_at')
 --      or (table_name = 'wallets' and column_name = 'axiom_linked_at'));             -- 2 rows
---   select relname, relrowsecurity from pg_class where relname in ('integration_sessions','import_cursors'); -- both t
+--   select relname, relrowsecurity from pg_class where relname = 'integration_sessions';                    -- t
 --   select pg_get_function_identity_arguments(oid) from pg_proc where proname = 'insert_call';  -- ends with p_source_created_at
 --   select has_function_privilege('anon', 'public.insert_call(text, text, text, text, smallint, text, text, text, timestamptz, numeric, numeric, text, numeric, integer, integer, integer, timestamptz)', 'execute'); -- f
 --   select has_function_privilege('anon', 'public.claim_integration_lease(text, integer)', 'execute');  -- f
@@ -43,7 +43,7 @@ alter table public.auth_nonces add constraint auth_nonces_purpose_check check (p
 
 -- ---------------------------------------------------------------------------
 -- integration_sessions: sealed (AES-256-GCM, key only in env) session tokens of the dedicated Axiom account.
--- import_cursors: per-provider read position. Service role only (RLS on, no policy).
+-- Service role only (RLS on, no policy). Imports are idempotent through unique (source, source_ref), so no cursor table.
 -- ---------------------------------------------------------------------------
 create table public.integration_sessions (
   provider          text primary key check (provider in ('axiom')),
@@ -59,15 +59,6 @@ create table public.integration_sessions (
 );
 alter table public.integration_sessions enable row level security;
 revoke all on table public.integration_sessions from anon, authenticated;
-
-create table public.import_cursors (
-  provider     text primary key,
-  last_seen_at timestamptz,
-  last_ref     text,
-  updated_at   timestamptz not null default now()
-);
-alter table public.import_cursors enable row level security;
-revoke all on table public.import_cursors from anon, authenticated;
 
 -- Atomic lease so only one run refreshes a rotating token at a time. True = this caller holds the lease.
 create or replace function public.claim_integration_lease(p_provider text, p_lease_seconds integer)

@@ -55,7 +55,13 @@ async function main() {
   const method = need("AXIOM_REFRESH_METHOD").toUpperCase();
   const calloutsUrl = need("AXIOM_CALLOUTS_URL");
 
-  const r1 = await fetch(refreshUrl, { method, headers: { accept: "application/json", "user-agent": UA, cookie: `auth-refresh-token=${refresh}` } });
+  // Captured 2026-11-09: POST https://api10.axiom.trade/refresh-access-token with JSON body {"v":2}.
+  const body = method === "POST" ? JSON.stringify({ v: 2 }) : undefined;
+  const r1 = await fetch(refreshUrl, {
+    method,
+    headers: { accept: "application/json", "user-agent": UA, cookie: `auth-refresh-token=${refresh}`, ...(body ? { "content-type": "application/json" } : {}) },
+    body,
+  });
   const t1 = await r1.text();
   const c1 = cookiesFrom(r1.headers.getSetCookie?.() ?? []);
   console.log("refresh:", JSON.stringify({ status: r1.status, contentType: r1.headers.get("content-type"), cfMitigated: r1.headers.get("cf-mitigated"), gotAccess: Boolean(c1["auth-access-token"]), rotatedRefresh: Boolean(c1["auth-refresh-token"]), body: describeBody(t1, r1.headers.get("content-type")) }));
