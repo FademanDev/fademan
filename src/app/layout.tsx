@@ -3,7 +3,9 @@ import { Gloock, Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./components.css";
 import "./mascot.css";
+import "./motion.css";
 import { BRAND_NAME, SITE_DESCRIPTION, THEME_COLOR_FELT } from "@/lib/brand";
+import { MOTION_BOOT_SCRIPT } from "@/lib/motion-boot";
 import { getPublicEnv } from "@/lib/public-env";
 
 // Fonts per DESIGN_SYSTEM.md §2.2 (template lines 4-6). Gloock ships weight 400 only.
@@ -56,8 +58,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${gloock.variable} ${hanken.variable} ${jetbrains.variable}`}>
-      <body>{children}</body>
+    // suppressHydrationWarning: the boot script below adds data-motion to <html> before React hydrates.
+    <html lang="en" className={`${gloock.variable} ${hanken.variable} ${jetbrains.variable}`} suppressHydrationWarning>
+      <body>
+        {/* Scroll-motion boot: sets html[data-motion] before first paint (src/lib/motion-boot.ts, DESIGN_SYSTEM §7.3). */}
+        <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT_SCRIPT }} />
+        {children}
+      </body>
     </html>
   );
 }

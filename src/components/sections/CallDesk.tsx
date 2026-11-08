@@ -6,6 +6,8 @@ import { ALT } from "@/components/mascot/poses";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { useSession } from "@/components/wallet/SessionProvider";
 import { ResultPill } from "@/components/ui/Pill";
+import { Reveal, RevealGroup } from "@/components/ui/Reveal";
+import { revealIndex } from "@/lib/motion";
 import { ApiClientError, apiFetch, postJson } from "@/lib/client/api";
 import { MSG } from "@/lib/messages";
 import { getPublicEnv } from "@/lib/public-env";
@@ -112,12 +114,12 @@ export function CallDesk() {
 
   return (
     <section id="desk">
-      <div className="sec-head">
+      <Reveal className="sec-head" blur>
         <h2>Call Desk</h2>
         <p>Fill in a call to see its ticket. Calls lock on submit and settle 24 hours later.</p>
-      </div>
-      <div className="desk">
-        <div className={`panel ${gated ? "gated" : ""}`}>
+      </Reveal>
+      <RevealGroup className="desk">
+        <div className={`panel ${gated ? "gated" : ""}`} data-reveal-item style={revealIndex(0)}>
           <div className="panel-h">
             <span>New call</span>
             {callsLeft !== null && !gated && <span className="mono">{MSG.calls_left(callsLeft)}</span>}
@@ -178,7 +180,7 @@ export function CallDesk() {
             </div>
           </form>
         </div>
-        <div className="panel">
+        <div className="panel" data-reveal-item style={revealIndex(1)}>
           <div className="panel-h">
             <span>{saved ? "Your ticket" : "Ticket preview"}</span>
             <span>T+24h settle</span>
@@ -191,7 +193,7 @@ export function CallDesk() {
             <p className="dim">{MSG.desk_note}</p>
           </div>
         </div>
-      </div>
+      </RevealGroup>
       {showMine && mine && (
         <div className="panel" style={{ marginTop: 20 }}>
           <div className="panel-h">
@@ -203,12 +205,12 @@ export function CallDesk() {
               <thead>
                 <tr><th>Token</th><th>Call</th><th>MC at call</th><th>MC at T+24h</th><th>Change</th><th>Result</th></tr>
               </thead>
-              <tbody>
+              <RevealGroup as="tbody" key={mine.length}>
                 {mine.length === 0 && (
                   <tr><td colSpan={6} className="co-empty">No calls yet. Lock one above.</td></tr>
                 )}
-                {mine.map((c) => (
-                  <tr key={c.id}>
+                {mine.map((c, i) => (
+                  <tr key={c.id} data-reveal-item style={revealIndex(i)}>
                     <td>{c.symbol}</td>
                     <td className={c.direction === "up" ? "up" : "down"}>{c.direction === "up" ? "▲ UP" : "▼ DOWN"}</td>
                     <td>{formatMcShort(c.mcStart)}</td>
@@ -217,7 +219,7 @@ export function CallDesk() {
                     <td><ResultPill result={c.result} /></td>
                   </tr>
                 ))}
-              </tbody>
+              </RevealGroup>
             </table>
           </div>
         </div>

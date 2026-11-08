@@ -1,6 +1,10 @@
 "use client";
 /** Fade Feed + crowd accuracy (template lines 506-527, USER_FLOWS §9). */
+import { CountUp } from "@/components/ui/CountUp";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Reveal, RevealGroup } from "@/components/ui/Reveal";
+import { revealIndex } from "@/lib/motion";
+import { useInView } from "@/hooks/useInView";
 import { useFeed } from "@/hooks/useFeed";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useStats } from "@/hooks/useStats";
@@ -11,15 +15,16 @@ export function FadeFeed() {
   const { stats } = useStats();
   const reduced = useReducedMotion();
   const acc = stats?.crowdAccuracy24h ?? null;
+  const { ref: indexRef, inView: indexInView } = useInView<HTMLDivElement>("0px", true);
 
   return (
     <section id="feed">
-      <div className="sec-head">
+      <Reveal className="sec-head" blur>
         <h2>Fade Feed</h2>
         <p>Calls as they settle. The index on the right tracks how often the crowd was right in the last 24 hours.</p>
-      </div>
-      <div className="feed-grid">
-        <div className="panel">
+      </Reveal>
+      <RevealGroup className="feed-grid">
+        <div className="panel" data-reveal-item style={revealIndex(0)}>
           <div className="panel-h">
             <span><i className={`dot ${status === "live" && !reduced ? "" : "still"}`} />{status === "reconnecting" || status === "offline" ? "Reconnecting…" : "Settling now"}</span>
             {status === "live" && <span className="tag">LIVE</span>}
@@ -40,10 +45,10 @@ export function FadeFeed() {
             </ul>
           )}
         </div>
-        <div className="panel">
+        <div className="panel" data-reveal-item style={revealIndex(1)}>
           <div className="panel-h"><span>Crowd accuracy · 24h</span></div>
-          <div className="index">
-            <span className="big">{acc === null ? "—" : `${(acc * 100).toFixed(1)}%`}</span>
+          <div className="index" ref={indexRef}>
+            <CountUp as="span" className="big" value={acc === null ? null : acc * 100} decimals={1} format={(n) => `${n.toFixed(1)}%`} placeholder="—" active={indexInView} />
             <div className="gauge" aria-hidden="true"><i style={{ width: acc === null ? "0%" : `${acc * 100}%` }} /></div>
             <p>Below 50% means the crowd lost to a coin flip. Fademan publishes this number daily. It is a scoreboard, not a signal.</p>
             <div className="label">Most faded token today</div>
@@ -59,7 +64,7 @@ export function FadeFeed() {
             </p>
           </div>
         </div>
-      </div>
+      </RevealGroup>
     </section>
   );
 }

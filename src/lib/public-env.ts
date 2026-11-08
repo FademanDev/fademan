@@ -2,7 +2,7 @@
  * Client-safe environment values. Only NEXT_PUBLIC_* names may appear here;
  * Next.js inlines them at build time, so each must be referenced statically.
  * There are no fallback values: an unset variable is reported as "" / null and the UI
- * renders its empty state (e.g. "Announced at launch" for the CA box, a disabled
+ * renders its empty state (e.g. "Contract address to be announced at launch" for the CA box, a disabled
  * Connect button when the chain id is missing).
  */
 export interface PublicEnv {

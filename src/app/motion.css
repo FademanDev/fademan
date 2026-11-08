@@ -1,0 +1,161 @@
+/*
+  Scroll motion (owner request 2026-11-09, level "Medium" + blur-to-focus + kinetic hero).
+  Spec: DESIGN_SYSTEM.md §6 "Scroll motion" and §7.3 rules 5-7. Tokens from globals.css only; no hex literals.
+  Rules enforced here:
+    1. A hidden initial state exists only under html[data-motion="on"] and only until the element is revealed.
+    2. Keyframes keep the hidden state in `from{}`; the global reduced-motion block (globals.css) sets
+       animation:none, so every element is then visible in its final layout. Fill mode is `backwards`, never
+       `forwards`/`both`, so finished animations release the properties to the normal cascade.
+    3. Only opacity / translate / rotate / scale / filter are animated (never `transform`/`transition`, which the
+       template's .card hover owns). Blur is opt-in and off at ≤ 900px.
+*/
+
+/* ---------- gates ---------- */
+@media (max-width: 900px) {
+  :root { --motion-blur: 0px; }
+}
+html[data-motion="reduced"] .progress { display: none; }
+
+/* ---------- reveal: fade + rise (+ blur), staggered ---------- */
+html[data-motion="on"] [data-reveal]:not([data-reveal-in]),
+html[data-motion="on"] [data-reveal-group]:not([data-reveal-in]) > [data-reveal-item] {
+  opacity: 0;
+}
+html[data-motion="on"] [data-reveal][data-reveal-in],
+html[data-motion="on"] [data-reveal-group][data-reveal-in] > [data-reveal-item] {
+  animation: reveal-in var(--duration-reveal) var(--ease-out-expo) backwards;
+  animation-delay: calc(var(--reveal-delay, 0ms) + var(--i, 0) * var(--motion-stagger));
+}
+html[data-motion="on"] [data-reveal][data-blur][data-reveal-in],
+html[data-motion="on"] [data-reveal-group][data-blur][data-reveal-in] > [data-reveal-item] {
+  animation-name: reveal-in-blur;
+}
+tr[data-reveal-item] { --motion-rise: 8px; }
+@keyframes reveal-in {
+  from { opacity: 0; translate: 0 var(--motion-rise); }
+  to   { opacity: 1; translate: 0 0; }
+}
+@keyframes reveal-in-blur {
+  from { opacity: 0; translate: 0 var(--motion-rise); filter: blur(var(--motion-blur)); }
+  to   { opacity: 1; translate: 0 0; filter: blur(0); }
+}
+
+/* ---------- section head: draw-on underline [USULAN] ---------- */
+.sec-head h2 { position: relative; }
+.sec-head h2::after {
+  content: ""; position: absolute; left: 0; bottom: -10px; width: 100%; height: 2px;
+  background: var(--color-brass); transform-origin: left center;
+}
+html[data-motion="on"] .sec-head[data-reveal]:not([data-reveal-in]) h2::after { scale: 0 1; }
+html[data-motion="on"] .sec-head[data-reveal-in] h2::after {
+  animation: draw-x var(--duration-draw) var(--ease-out-expo) backwards;
+  animation-delay: 180ms;
+}
+@keyframes draw-x { from { scale: 0 1; } to { scale: 1 1; } }
+
+/* ---------- hero: kinetic headline + follow-through ---------- */
+.h1-line { display: inline-block; }
+html[data-motion="on"] .hero .h1-line {
+  animation: h1-in var(--duration-reveal-slow) var(--ease-out-expo) backwards;
+  animation-delay: calc(60ms + var(--i, 0) * 120ms);
+}
+@keyframes h1-in {
+  from { opacity: 0; translate: 0 .35em; scale: .96; filter: blur(var(--motion-blur)); }
+  to   { opacity: 1; translate: 0 0; scale: 1; filter: blur(0); }
+}
+html[data-motion="on"] .hero h1 .wrong {
+  display: inline-block;
+  animation: wrong-in 600ms var(--ease-out-back) backwards;
+  animation-delay: 420ms;
+}
+@keyframes wrong-in {
+  from { opacity: 0; translate: -.12em 0; rotate: -3deg; }
+  to   { opacity: 1; translate: 0 0; rotate: 0deg; }
+}
+html[data-motion="on"] .hero h1 .strike::after {
+  transform-origin: left center;
+  animation: strike-draw var(--duration-draw) var(--ease-out-expo) backwards;
+  animation-delay: 620ms;
+}
+@keyframes strike-draw {
+  from { transform: rotate(-4deg) scaleX(0); }
+  to   { transform: rotate(-4deg) scaleX(1); }
+}
+html[data-motion="on"] .hero-copy > :not(h1) {
+  animation: reveal-in-blur var(--duration-reveal) var(--ease-out-expo) backwards;
+  animation-delay: calc(500ms + var(--i, 0) * 90ms);
+}
+
+/* ---------- page progress line ---------- */
+.progress {
+  position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; height: 2px;
+  background: var(--color-brass-hi); transform-origin: 0 50%; transform: scaleX(0);
+  z-index: 21; pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .progress:not(.progress-js) {
+    animation: progress-grow linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes progress-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---------- nav: sticky under the tape + compact state (≥ 900px) [ASUMSI] ---------- */
+.nav-sentinel { position: absolute; top: 0; left: 0; width: 1px; height: 40px; pointer-events: none; visibility: hidden; }
+.navbar { position: relative; z-index: 19; }
+.navbar::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0;
+  background: var(--color-felt);
+  background: color-mix(in srgb, var(--color-felt) 82%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: opacity var(--duration-card) ease;
+}
+@media (min-width: 900px) {
+  .navbar { position: sticky; top: calc(var(--tape-h) + env(safe-area-inset-top, 0px)); }
+  .navbar.compact::before { opacity: 1; }
+  .navbar.compact { box-shadow: 0 1px 0 color-mix(in srgb, var(--color-brass) 45%, transparent); }
+  .navbar.compact nav.top { border-bottom-color: transparent; }
+  .navbar .brand-name { transform-origin: left center; transition: scale var(--duration-card) var(--ease-out-expo); }
+  .navbar.compact .brand-name { scale: .88; }
+}
+section, .hero { scroll-margin-top: calc(var(--tape-h) + env(safe-area-inset-top, 0px) + 8px); }
+@media (min-width: 900px) {
+  section, .hero { scroll-margin-top: calc(var(--tape-h) + var(--nav-h) + env(safe-area-inset-top, 0px)); }
+}
+
+/* ---------- How it works: pinned storytelling (≥ 1000px wide, ≥ 640px tall, JS on) ---------- */
+.how-rail { display: none; height: 2px; border-radius: 1px; background: var(--color-line); position: relative; overflow: hidden; }
+.how-rail i { position: absolute; inset: 0; background: var(--color-brass); transform-origin: left center; scale: var(--how-p, 0) 1; }
+@media (min-width: 1000px) and (min-height: 640px) {
+  html[data-motion="on"] .how-track { height: var(--how-track); }
+  html[data-motion="on"] .how-stage {
+    position: sticky; top: calc(var(--tape-h) + env(safe-area-inset-top, 0px));
+    min-height: calc(100dvh - var(--tape-h) - env(safe-area-inset-top, 0px));
+    display: grid; align-content: center; gap: 40px; padding-block: 24px;
+  }
+  html[data-motion="on"] .how-stage .sec-head { margin-bottom: 0; }
+  html[data-motion="on"] .how-stage .how-rail { display: block; }
+  .loop[data-active] .step {
+    transition: opacity 400ms ease, scale 400ms var(--ease-out-expo), translate 400ms var(--ease-out-expo), border-color 400ms ease, box-shadow 400ms ease;
+    opacity: .38; scale: .97; translate: 0 10px;
+  }
+  .loop[data-active] .step.is-done { opacity: .7; scale: 1; translate: 0 0; }
+  .loop[data-active] .step.is-active {
+    opacity: 1; scale: 1.02; translate: 0 0; border-color: var(--color-brass);
+    box-shadow: 0 18px 40px color-mix(in srgb, var(--color-ink) 45%, transparent);
+  }
+}
+
+/* ---------- The Desk: fan-in cards (≥ 1000px) ---------- */
+@media (min-width: 1000px) {
+  .cast[data-variant="fan"] > .card { transform-origin: 50% 120%; }
+  html[data-motion="on"] .cast[data-variant="fan"][data-reveal-in] > .card {
+    animation-name: fan-in;
+    animation-duration: var(--duration-reveal-slow);
+    animation-delay: calc(var(--i, 0) * 55ms);
+  }
+}
+@keyframes fan-in {
+  from { opacity: 0; translate: calc((var(--i, 0) - 5.5) * -6px) 48px; rotate: calc((var(--i, 0) - 5.5) * 1deg); scale: .94; }
+  to   { opacity: 1; translate: 0 0; rotate: 0deg; scale: 1; }
+}

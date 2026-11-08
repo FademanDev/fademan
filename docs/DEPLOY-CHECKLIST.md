@@ -96,7 +96,7 @@ Testnet has no real value. Rollback = disable crons, set `PAYOUT_MODE=dry_run`, 
 
 Owner decisions 2026-11-08: (1) Phase 5 opens now; (2) the CA is installed later via env + **Redeploy** (Vercel applies *any* env change only on redeploy, so "no redeploy" was not achievable; a DB-stored CA was declined); (3) the existing `fademan-one` Vercel project and the same Supabase project move to mainnet (testnet data purged); (4) GitHub cron secrets point at mainnet only.
 
-Code: `NEXT_PUBLIC_FADE_TOKEN` may be empty while `PAYOUT_MODE=dry_run` (`env.ts`); on a real chain without a token `deskClosed()` makes `POST /api/calls` answer `403 desk_closed` ("The desk opens at launch."), `holdsMinimum` return false without an RPC call, and the Call Desk overlay show the same line with no Connect button. The Hero CA box shows "Announced at launch". Everything else (sign-in on 4663, feed, Hall of Wrong, stats, crons, dry-run snapshots) runs normally.
+Code: `NEXT_PUBLIC_FADE_TOKEN` may be empty while `PAYOUT_MODE=dry_run` (`env.ts`); on a real chain without a token `deskClosed()` makes `POST /api/calls` answer `403 desk_closed` ("The desk opens at launch."), `holdsMinimum` return false without an RPC call, and the Call Desk overlay show the same line with no Connect button. The Hero CA box and the footer Network column show "Contract address to be announced at launch" (owner wording 2026-11-09). If the Production env still carries the **testnet** token from Phase 4B, clear `NEXT_PUBLIC_FADE_TOKEN` and redeploy, otherwise the testnet address is shown as the CA. Everything else (sign-in on 4663, feed, Hall of Wrong, stats, crons, dry-run snapshots) runs normally.
 
 **Owner steps (same Vercel project):**
 
@@ -119,7 +119,7 @@ Code: `NEXT_PUBLIC_FADE_TOKEN` may be empty while `PAYOUT_MODE=dry_run` (`env.ts
    NEXT_PUBLIC_APP_URL                (unchanged until the production domain, T8)
    NEWSLETTER_PROVIDER=noop
    ```
-3. Verify: `curl https://fademan-one.vercel.app/api/auth/session` → `{"address":null}`; `/api/stats` → `payoutMode: "dry_run"`; `/api/tokens` → `[]` until seeded; in the browser the wallet switches to chain 4663, the sign-in message says `Chain ID: 4663`, the CA box reads "Announced at launch", the desk overlay reads "The desk opens at launch." with no Connect button.
+3. Verify: `curl https://fademan-one.vercel.app/api/auth/session` → `{"address":null}`; `/api/stats` → `payoutMode: "dry_run"`; `/api/tokens` → `[]` until seeded; in the browser the wallet switches to chain 4663, the sign-in message says `Chain ID: 4663`, the CA box reads "Contract address to be announced at launch" and COPY is disabled, the desk overlay reads "The desk opens at launch." with no Connect button.
 4. `token_rules` for mainnet: only tokens with a live DexScreener pair on chain `robinhood` quote; a token without a pair is a dead market and every call on it is `excluded`. Snapshot 2026-11-08 via `/latest/dex/search`: 9 pairs on `robinhood`, a single base token above `MIN_LIQUIDITY_USD` (≈$108K liquidity), the next one at ≈$15K (borderline). **[TERBUKA]** the owner/Bimo pick the allowlist; the desk cannot open with an empty allowlist anyway.
 5. GitHub: `FADEMAN_APP_URL` unchanged, `FADEMAN_CRON_SECRET` = the rotated value. Crons now hit mainnet in dry run (settle reads DexScreener, distribute writes `dry_run` rows, no transfers).
 

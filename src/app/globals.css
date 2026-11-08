@@ -68,6 +68,27 @@
   --ease-in-out: ease-in-out;
 }
 
+/*
+  Scroll-motion tokens 2026-11-09 (DESIGN_SYSTEM §6 "Scroll motion"; values [USULAN], none in the template).
+  `static`: Tailwind emits only theme variables it sees used; these are referenced from motion.css / components.css,
+  which the dev scanner does not always pick up, so they are always emitted.
+*/
+@theme static {
+  --duration-reveal: 600ms;
+  --duration-reveal-slow: 800ms;
+  --duration-draw: 700ms;
+  --duration-count: 1200ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-back: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --motion-rise: 16px;
+  --motion-blur: 6px;
+  --motion-stagger: 70ms;
+  --motion-parallax: 72px;
+  --tape-h: 39px; /* 9px + 9px padding + 20px line + 1px border [ASUMSI] */
+  --nav-h: 71px; /* 22px + 22px padding + 26px brand line + 1px border [ASUMSI] */
+  --how-track: 280vh;
+}
+
 /* Base, from template lines 26-38 */
 @layer base {
   * {

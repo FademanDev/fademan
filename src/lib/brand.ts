@@ -14,3 +14,8 @@ export const DISCLAIMER =
   "$FADE is a meme token with no promise of value. Nothing on this page is trading advice, including the calls on the leaderboard.";
 /** Theme colour for browser chrome; same value as --color-felt in globals.css. */
 export const THEME_COLOR_FELT = "#0f2620";
+/** CA box / footer text while `NEXT_PUBLIC_FADE_TOKEN` is empty (owner wording 2026-11-09; TODO(decision): T2). */
+export const CA_PENDING = "Contract address to be announced at launch";
+/** Official X account (owner decision 2026-11-09). Telegram link removed the same day. */
+export const X_URL = "https://x.com/TheFadeArena";
+export const X_HANDLE = "@TheFadeArena";

@@ -1,8 +1,12 @@
 "use client";
 /** Hall of Wrong + Next distribution (template lines 473-504, USER_FLOWS §6). */
 import { useEffect, useState } from "react";
+import { CountUp } from "@/components/ui/CountUp";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Pill";
+import { Reveal, RevealGroup } from "@/components/ui/Reveal";
+import { revealIndex } from "@/lib/motion";
+import { useInView } from "@/hooks/useInView";
 import { Mascot } from "@/components/mascot/Mascot";
 import { ALT } from "@/components/mascot/poses";
 import { useSession } from "@/components/wallet/SessionProvider";
@@ -48,6 +52,7 @@ export function HallOfWrong() {
   const { text, progress } = useCountdown();
   const { stats } = useStats();
   const s = useSession();
+  const { ref: sideRef, inView: sideInView } = useInView<HTMLDivElement>("0px", true);
 
   useEffect(() => {
     let alive = true;
@@ -63,31 +68,31 @@ export function HallOfWrong() {
 
   return (
     <section id="hall">
-      <div className="sec-head">
+      <Reveal className="sec-head" blur>
         <div className="head-art">
           <Mascot pose="hall" alt={ALT.headHall} size="head" live={false} />
           <h2>Hall of Wrong</h2>
         </div>
         <p>{NOTE[period]}</p>
-      </div>
-      <div className="distro panel">
+      </Reveal>
+      <Reveal className="distro panel">
         <div className="distro-main">
           <span className="label">Next distribution</span>
           <b className="distro-time">{text}</b>
           <div className="gauge distro-bar" aria-hidden="true"><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>
           <p className="dim">Snapshot at 00:00 UTC. The top 10 are paid from the daily pool within the hour.</p>
         </div>
-        <div className="distro-side">
-          <div><span className="label">Daily pool</span><b>{fmtNum(stats?.pool ?? DAILY_POOL)}</b><span className="dim">{TOKEN_SYMBOL}</span></div>
-          <div><span className="label">Calls settled today</span><b>{stats ? fmtNum(stats.settledToday) : "—"}</b></div>
+        <div className="distro-side" ref={sideRef}>
+          <div><span className="label">Daily pool</span><CountUp as="b" value={stats ? stats.pool : null} format={fmtNum} placeholder={fmtNum(DAILY_POOL)} active={sideInView} /><span className="dim">{TOKEN_SYMBOL}</span></div>
+          <div><span className="label">Calls settled today</span><CountUp as="b" value={stats ? stats.settledToday : null} format={fmtNum} placeholder="—" active={sideInView} /></div>
           <div>
             <span className="label">Last payout</span>
             <b>{stats?.lastPayout ? (stats.lastPayout.dryRun ? "dry run" : utcDayTime(new Date(stats.lastPayout.paidAt ?? stats.lastPayout.day))) : "--"}</b>
             <span className="dim">{stats?.lastPayout ? `${stats.lastPayout.dryRun ? `${stats.lastPayout.day} · ` : ""}to ${stats.lastPayout.wallets} wallets` : "to 10 wallets"}</span>
           </div>
         </div>
-      </div>
-      <div className="panel">
+      </Reveal>
+      <Reveal className="panel" delayMs={120}>
         <div className="tabs" role="tablist" aria-label="Leaderboard period">
           {(["today", "week", "all"] as Period[]).map((p) => (
             <button key={p} role="tab" type="button" className="tab" id={`tab-${p}`} aria-selected={period === p} aria-controls="hall-panel" onClick={() => setPeriod(p)}>
@@ -111,9 +116,9 @@ export function HallOfWrong() {
                     {period === "today" ? <><th>Pool share</th><th>Est. {TOKEN_SYMBOL}</th></> : <><th>Days in top 10</th><th>{TOKEN_SYMBOL} earned</th></>}
                   </tr>
                 </thead>
-                <tbody>
-                  {board.rows.map((r) => (
-                    <tr key={r.address} className={r.address === s.address ? "me" : ""}>
+                <RevealGroup as="tbody" key={period}>
+                  {board.rows.map((r, i) => (
+                    <tr key={r.address} className={r.address === s.address ? "me" : ""} data-reveal-item style={revealIndex(i)}>
                       <td className="rank">{r.rank}</td>
                       <td>{shortAddress(r.address)}{r.excludedFromPool && <> <span className="pill ex">NOT IN POOL</span></>}</td>
                       <td>{r.calls}</td>
@@ -126,13 +131,13 @@ export function HallOfWrong() {
                       )}
                     </tr>
                   ))}
-                </tbody>
+                </RevealGroup>
               </table>
               {dry && period !== "today" && <p className="dim" style={{ padding: "12px 18px" }}>Payouts are in dry run.</p>}
             </div>
           )}
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }

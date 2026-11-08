@@ -5,6 +5,10 @@ import { Mascot } from "@/components/mascot/Mascot";
 import { ALT } from "@/components/mascot/poses";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { useSession } from "@/components/wallet/SessionProvider";
+import { CountUp } from "@/components/ui/CountUp";
+import { Reveal, RevealGroup } from "@/components/ui/Reveal";
+import { revealIndex } from "@/lib/motion";
+import { useInView } from "@/hooks/useInView";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { apiFetch } from "@/lib/client/api";
 import { isEvmAddress, normalizeAddress } from "@/lib/auth/address";
@@ -37,6 +41,7 @@ export function WrongScore() {
   const [data, setData] = useState<ScoreResponse | null>(null);
   const [flash, setFlash] = useState(0);
   const cardRef = useRef<HTMLElement | null>(null);
+  const { ref: numRef, inView: numInView } = useInView<HTMLDivElement>("0px", true);
 
   const address = target ?? s.address;
 
@@ -104,12 +109,12 @@ export function WrongScore() {
 
   return (
     <section id="score">
-      <div className="sec-head">
+      <Reveal className="sec-head" blur>
         <h2>Your Wrong Score</h2>
         <p>Fademan reads every call your wallet has settled and gives you a score out of 100, a verdict, and your rank. Higher means more wrong.</p>
-      </div>
-      <div className="score-grid">
-        <div className="panel scan">
+      </Reveal>
+      <RevealGroup className="score-grid">
+        <div className="panel scan" data-reveal-item style={revealIndex(0)}>
           <div className="panel-h">
             <span>Wallet scan</span>
             <div className="period" role="group" aria-label="Score period">
@@ -143,16 +148,16 @@ export function WrongScore() {
           </div>
         </div>
 
-        <article className={`panel score-card`} ref={cardRef} aria-live="polite">
+        <article className="panel score-card" ref={cardRef} aria-live="polite" data-reveal-item style={revealIndex(1)}>
           <div className="panel-h">
             <span>Fademan verdict</span>
             <span className="mono">{address ? shortAddress(address) : "—"}</span>
           </div>
           <div className="sc-body">
             <div className="sc-top">
-              <div className="sc-num">
+              <div className="sc-num" ref={numRef}>
                 <span className="label">Wrong Score</span>
-                <b>{hasData ? data!.score : "—"}</b>
+                <CountUp as="b" value={hasData && data?.score !== undefined ? data.score : null} format={String} placeholder="—" active={numInView} />
                 <span className="sc-of">/ 100</span>
               </div>
               <div className="sc-art">
@@ -179,7 +184,7 @@ export function WrongScore() {
             )}
           </div>
         </article>
-      </div>
+      </RevealGroup>
     </section>
   );
 }

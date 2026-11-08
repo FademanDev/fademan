@@ -136,7 +136,7 @@ export function validateEnv(raw: RawEnv): Env {
   const fadeTokenRaw = str(raw, "NEXT_PUBLIC_FADE_TOKEN");
   if (fadeTokenRaw !== null && !ADDRESS_RE.test(fadeTokenRaw)) problems.push("NEXT_PUBLIC_FADE_TOKEN must be a 0x address (40 hex)");
   // Pre-launch mode (owner decision 2026-11-08, Phase 5): the token may be empty while PAYOUT_MODE=dry_run, even on a
-  // real chain. The site runs with the CA box "Announced at launch" and the desk closed (`deskClosed()` → createCall
+  // real chain. The site runs with the CA box "Contract address to be announced at launch" and the desk closed (`deskClosed()` → createCall
   // answers 403 `desk_closed`, holdsMinimum → false). Any payout mode needs the token: distribute transfers it.
   if (fadeTokenRaw === null && payoutMode !== null && payoutMode !== "dry_run") problems.push("NEXT_PUBLIC_FADE_TOKEN is required when PAYOUT_MODE is not dry_run");
 
