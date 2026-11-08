@@ -12,9 +12,9 @@ import "server-only";
  * Client-safe NEXT_PUBLIC_* values live in `src/lib/public-env.ts`.
  */
 
-import type { ChainProvider, NewsletterProvider, PayoutMode, PriceProvider } from "@/lib/env-types";
+import type { CalloutSourceName, ChainProvider, NewsletterProvider, PayoutMode, PriceProvider } from "@/lib/env-types";
 import { SUPPORTED_CHAIN_IDS, TESTNET_CHAIN_ID, MAINNET_CHAIN_ID } from "@/lib/chain/chains";
-export type { ChainProvider, NewsletterProvider, PayoutMode, PriceProvider };
+export type { CalloutSourceName, ChainProvider, NewsletterProvider, PayoutMode, PriceProvider };
 
 export interface Env {
   nodeEnv: "development" | "production" | "test";
@@ -38,6 +38,14 @@ export interface Env {
   sessionSecret: string;
   newsletterProvider: NewsletterProvider;
   newsletterApiKey: string | null;
+  /** Enabled outside callout sources (CALLOUT_SOURCES, comma separated); empty = import off. */
+  calloutSources: readonly CalloutSourceName[];
+  /** Axiom API host serving Robinhood callouts; null unless `axiom` is enabled. */
+  axiomApiBase: string | null;
+  /** Axiom token refresh URL; null unless `axiom` is enabled. */
+  axiomRefreshUrl: string | null;
+  /** AES-256-GCM key (64 hex) sealing integration session tokens at rest. Never logged. */
+  integrationTokenKey: string | null;
 }
 
 export type RawEnv = Record<string, string | undefined>;
@@ -56,8 +64,11 @@ const CHAIN_PROVIDERS: readonly ChainProvider[] = ["mock", "rpc"];
 const PRICE_PROVIDERS: readonly PriceProvider[] = ["mock", "dexscreener"];
 const NEWSLETTER_PROVIDERS: readonly NewsletterProvider[] = ["noop", "buttondown", "beehiiv", "mailchimp"];
 
+const CALLOUT_SOURCES: readonly CalloutSourceName[] = ["mock", "axiom"];
+
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const PRIVATE_KEY_RE = /^0x[0-9a-fA-F]{64}$/;
+const HEX64_RE = /^[0-9a-fA-F]{64}$/;
 const CHAIN_ID_RE = /^[1-9][0-9]{0,9}$/;
 
 function str(raw: RawEnv, name: string): string | null {
@@ -156,6 +167,26 @@ export function validateEnv(raw: RawEnv): Env {
   if (newsletterProvider !== null && newsletterProvider !== "noop" && !newsletterApiKey)
     problems.push("NEWSLETTER_API_KEY is required when NEWSLETTER_PROVIDER is not noop");
 
+  // --- Outside callout import (Plan A, 2026-11-09). Empty = off. ---
+  const calloutSources: CalloutSourceName[] = [];
+  const calloutSourcesRaw = str(raw, "CALLOUT_SOURCES");
+  if (calloutSourcesRaw !== null) {
+    for (const part of calloutSourcesRaw.split(",").map((p) => p.trim()).filter(Boolean)) {
+      if (!(CALLOUT_SOURCES as readonly string[]).includes(part)) problems.push(`CALLOUT_SOURCES entries must be one of: ${CALLOUT_SOURCES.join(", ")}`);
+      else if (!calloutSources.includes(part as CalloutSourceName)) calloutSources.push(part as CalloutSourceName);
+    }
+  }
+  if (isProduction && calloutSources.includes("mock")) problems.push("CALLOUT_SOURCES=mock is not allowed in production");
+  const axiomOn = calloutSources.includes("axiom");
+  const axiomApiBase = str(raw, "AXIOM_API_BASE");
+  const axiomRefreshUrl = str(raw, "AXIOM_REFRESH_URL");
+  const integrationTokenKey = str(raw, "INTEGRATION_TOKEN_KEY");
+  if (axiomOn) {
+    if (!axiomApiBase || !isUrl(axiomApiBase)) problems.push("AXIOM_API_BASE must be an http(s) URL when CALLOUT_SOURCES includes axiom");
+    if (!axiomRefreshUrl || !isUrl(axiomRefreshUrl)) problems.push("AXIOM_REFRESH_URL must be an http(s) URL when CALLOUT_SOURCES includes axiom");
+    if (!integrationTokenKey || !HEX64_RE.test(integrationTokenKey)) problems.push("INTEGRATION_TOKEN_KEY must be 64 hex characters when CALLOUT_SOURCES includes axiom");
+  }
+
   // --- Mock/production guards (owner rule R4, ARCHITECTURE.md §9) ---
   // Owner decision 2026-11-06 (Phase 4B): a mock PRICE source is allowed together with a real chain while
   // PAYOUT_MODE=testnet, because DexScreener does not index the testnet. Never on mainnet; the chain is never mocked outside dry_run.
@@ -188,6 +219,10 @@ export function validateEnv(raw: RawEnv): Env {
     sessionSecret: sessionSecret as string,
     newsletterProvider: newsletterProvider as NewsletterProvider,
     newsletterApiKey: newsletterProvider === "noop" ? null : newsletterApiKey,
+    calloutSources,
+    axiomApiBase: axiomOn ? axiomApiBase : null,
+    axiomRefreshUrl: axiomOn ? axiomRefreshUrl : null,
+    integrationTokenKey: axiomOn ? integrationTokenKey : null,
   };
 }
 
@@ -205,6 +240,11 @@ export function getEnv(): Env {
  */
 export function deskClosed(env: Pick<Env, "fadeToken" | "chainProvider">): boolean {
   return env.fadeToken === null && env.chainProvider !== "mock";
+}
+
+/** True when an outside callout source is switched on (CALLOUT_SOURCES). Pure. */
+export function calloutSourceEnabled(env: Pick<Env, "calloutSources">, name: CalloutSourceName): boolean {
+  return env.calloutSources.includes(name);
 }
 
 /** Test hook: drop the cached value so the next `getEnv()` re-reads `process.env`. */

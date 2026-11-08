@@ -42,6 +42,7 @@ export const ALT = {
   step: { confident: "Fademan with arms wide open, laughing", crystal: "Fademan studying a candle chart under a glass dome with a magnifying glass", waiting: "Fademan waiting with an hourglass", paper: "Fademan cheering at a falling chart" } as Partial<Record<MascotPose, string>>,
   desk: "Fademan at his desk, chin in hand, watching a red chart",
   headHall: "Fademan hugging a Hall of Wrong trophy",
+  headCallouts: "Fademan studying a chart with a magnifying glass",
   headRules: "Fademan pointing at a House Rules scroll",
   news: "Fademan waiting with an hourglass",
   verdict: { paper: "Fademan cheering at a falling chart", confident: "Fademan laughing with arms wide open", waiting: "Fademan waiting with an hourglass", analyst: "Fademan frowning at a red chart" } as Partial<Record<MascotPose, string>>,

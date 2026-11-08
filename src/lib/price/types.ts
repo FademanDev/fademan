@@ -8,6 +8,8 @@ export interface Market {
   lastKnownMc: number | null;
   /** Adapter name, stored in calls.price_source. */
   source: string;
+  /** Token symbol as the source reports it (imported callouts have no token_rules row). Optional. */
+  symbol?: string | null;
 }
 
 export interface PriceAdapter {

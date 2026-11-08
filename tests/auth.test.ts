@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { privateKeyToAccount } from "viem/accounts";
-import { SIGN_IN_HEADER, STATEMENT, buildSignMessage, messageMatches } from "@/lib/auth/message";
+import { LINK_AXIOM_LINES, SIGN_IN_HEADER, STATEMENT, buildLinkMessage, buildMessageFor, buildSignMessage, messageMatches } from "@/lib/auth/message";
 import { checkNonce, generateNonce, isNonceFormat, nonceExpiry } from "@/lib/auth/nonce";
 import { SIGNATURE_RE, isSignatureFormat, signMessageForTest, verifySignedMessage } from "@/lib/auth/verify";
 import { NONCE_TTL_MIN } from "@/lib/rules";
@@ -89,5 +89,31 @@ describe("nonce", () => {
     expect(checkNonce(stored, { address }, new Date("2026-11-04T10:10:00Z"))).toBe("expired");
     expect(checkNonce(stored, { address: other.address }, new Date("2026-11-04T10:05:00Z"))).toBe("address_mismatch");
     expect(checkNonce({ ...stored, purpose: "link_pumpfun" as unknown as "login" }, { address }, new Date("2026-11-04T10:05:00Z"))).toBe("purpose_mismatch");
+  });
+  it("a login nonce cannot link callouts and a link nonce cannot sign in (purpose pinned)", () => {
+    const at = new Date("2026-11-04T10:05:00Z");
+    expect(checkNonce(stored, { address, purpose: "link_axiom" }, at)).toBe("purpose_mismatch");
+    expect(checkNonce({ ...stored, purpose: "link_axiom" }, { address }, at)).toBe("purpose_mismatch");
+    expect(checkNonce({ ...stored, purpose: "link_axiom" }, { address, purpose: "link_axiom" }, at)).toBe("ok");
+  });
+});
+
+describe("link_axiom message (template 399-400, pump.fun → Axiom)", () => {
+  const input = { address, uri: "https://fademan.example", chainId: 4663, nonce: "ab".repeat(16), issuedAt: "2026-11-09T10:00:00.000Z" };
+  it("same frame as sign-in with the link statement instead of the login statement", () => {
+    const m = buildLinkMessage(input);
+    expect(m.split("\n")).toEqual([
+      SIGN_IN_HEADER, account.address, "", ...LINK_AXIOM_LINES, "",
+      "URI: https://fademan.example", "Chain ID: 4663", `Nonce: ${input.nonce}`, "Issued at: 2026-11-09T10:00:00.000Z",
+    ]);
+    expect(m).not.toContain(STATEMENT);
+    expect(buildMessageFor("link_axiom", input)).toBe(m);
+    expect(buildMessageFor("login", input)).toBe(buildSignMessage(input));
+  });
+  it("a signed link message verifies for the same wallet only", async () => {
+    const m = buildLinkMessage(input);
+    const sig = await signMessageForTest(m, PK);
+    expect(await verifySignedMessage(m, sig, address)).toBe(true);
+    expect(await verifySignedMessage(m, sig, other.address.toLowerCase())).toBe(false);
   });
 });

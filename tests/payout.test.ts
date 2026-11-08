@@ -164,6 +164,8 @@ describe("errorText redaction", () => {
     expect(errorText({ shortMessage: "short", message: "long " + "x".repeat(600) })).toBe("short");
     expect(errorText(new Error("y".repeat(600))).length).toBe(500);
     expect(errorText("plain")).toBe("plain");
+    // integration session tokens (Axiom auth cookies are JWTs)
+    expect(errorText(new Error("refresh failed for eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln-_x end"))).toBe("refresh failed for [redacted] end");
   });
   it("isNonceConsumed", () => {
     expect(isNonceConsumed(8, 7)).toBe(true);

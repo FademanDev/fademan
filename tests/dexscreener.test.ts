@@ -17,6 +17,10 @@ describe("parseDexScreenerPairs", () => {
   it("falls back to fdv when marketCap is missing; missing liquidity counts as 0", () => {
     expect(parseDexScreenerPairs([pair(TOKEN, undefined, undefined, 420_000)], TOKEN)).toEqual({ mc: 420_000, liq: 0, lastKnownMc: 420_000, source: "dexscreener" });
   });
+  it("carries the base token symbol when DexScreener reports one (imported callouts)", () => {
+    const withSymbol = { ...pair(TOKEN, 50_000, 900_000), baseToken: { address: TOKEN, symbol: " INTERNET " } };
+    expect(parseDexScreenerPairs([withSymbol], TOKEN).symbol).toBe("INTERNET");
+  });
   it("no usable pair → dead market; non-array → throws", () => {
     expect(parseDexScreenerPairs([], TOKEN)).toEqual({ mc: null, liq: 0, lastKnownMc: null, source: "dexscreener" });
     expect(parseDexScreenerPairs([pair(OTHER, 1, 1)], TOKEN).mc).toBeNull();

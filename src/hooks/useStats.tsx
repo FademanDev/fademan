@@ -12,6 +12,8 @@ export interface Stats {
   nextDistributionAt: string;
   serverTime: string;
   payoutMode: "dry_run" | "testnet" | "mainnet";
+  /** Outside callout import is on but failing or stale (Plan A, 2026-11-09). */
+  calloutsDegraded?: boolean;
 }
 
 interface StatsState {

@@ -28,6 +28,8 @@ export interface CallRow {
   thesis: string | null;
   source: CallSource;
   source_ref: string | null;
+  /** When an imported callout was posted on its platform (migration 0005); null for desk calls. */
+  source_created_at?: string | null;
   created_at: string;
   expires_at: string;
   mc_start: number | string;
@@ -88,6 +90,8 @@ export interface PublicCall {
   confidence: number | null;
   thesis: string | null;
   source: CallSource;
+  /** Posting time on the source platform for imported callouts; null for desk calls. */
+  sourceCreatedAt: string | null;
   createdAt: string;
   expiresAt: string;
   mcStart: number;
@@ -110,6 +114,7 @@ export function toPublicCall(r: CallRow): PublicCall {
     confidence: r.confidence,
     thesis: r.thesis,
     source: r.source,
+    sourceCreatedAt: r.source_created_at ?? null,
     createdAt: r.created_at,
     expiresAt: r.expires_at,
     mcStart: Number(r.mc_start),

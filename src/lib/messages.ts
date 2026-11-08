@@ -40,6 +40,16 @@ export const MSG = {
   desk_note: "Once locked, a call cannot be edited or deleted. Wrong calls count toward your rank the same way right ones do.",
   calls_left: (left: number) => `${left} of ${MAX_CALLS_PER_DAY} calls left today (UTC).`,
   bad_origin: "Request blocked: unexpected origin.",
+  // callouts (template lines 380-430 with "pump.fun" → "Axiom", owner decision K5 2026-11-09)
+  co_not_linked: "Not linked.",
+  co_waiting_signature: "Waiting for signature…",
+  co_linked: (addr: string) => `Signature verified. Profile ${addr} linked.`,
+  co_empty: "Link a profile to see your callouts here. Each one becomes an UP call.",
+  /** [ASUMSI] 2026-11-09 (not in the template) */
+  co_sign_in_first: "Sign in to link your Axiom callouts.",
+  co_unlinked: "Unlinked. New callouts are no longer imported.",
+  co_degraded: "Callout import is delayed. Linked callouts are picked up when it recovers.",
+  co_wrong_wallet: "Switch to the signed-in wallet to link it.",
   // newsletter (USER_FLOWS §10)
   news_invalid: "Enter a full email address, like you@example.com.",
   news_ok: "You're on the list. Check your inbox to confirm.",

@@ -1,3 +1,19 @@
+## Addendum 2026-11-09: impor callout Axiom (pengganti pump.fun)
+
+Keputusan pemilik project (2026-11-09) setelah klien menilai scope meleset: callout yang dibuat di luar FADEMAN harus ikut dinilai. Addendum ini menggantikan bagian **Impor callout pump.fun**, milestone 6, dan baris `/api/callouts/*` serta `import-callouts` di bawah, yang di addendum 2026-11-06 dinyatakan dihapus. Rincian di `docs/PLAN-CALLOUT-IMPORT.md` (Plan A) dan `PRD.md` F6 v0.5.
+
+| Aspek | Brief asli (pump.fun) | Berlaku sejak 2026-11-09 (Axiom) |
+| --- | --- | --- |
+| Sumber callout | Endpoint callouts pump.fun tidak resmi | Callout Axiom di Robinhood Chain; Axiom tanpa API publik, akses lewat sesi akun Axiom khusus FADEMAN tanpa dana, token terenkripsi di `integration_sessions` |
+| Penautan | Tanda tangan + kalimat persetujuan, `pumpfun_linked_at` | Sama: nonce `link_axiom`, pesan template "pump.fun" → "Axiom", `wallets.axiom_linked_at` |
+| Callout → call | Call UP, `source = 'pumpfun'`, `mc_start` dari sumber harga kita | Call UP, `source = 'axiom'`, `source_ref` = id callout, `mc_start` dari DexScreener saat impor; waktu posting di `source_created_at`; callout > 60 menit saat impor dilewati **[ASUMSI]** |
+| Aturan saat impor | "Semua aturan tetap berlaku" + kolom "Dicek di" | Mengikuti kolom "Dicek di" (keputusan K2): hold, batas harian, 1 call/token/24 jam, likuiditas $15K (K1), blocklist, $FADE ditolak, tautan onward; `token_rules.allowed` tidak dicek |
+| Fallback link manual | `POST /api/callouts/manual` | Tidak ada |
+| Endpoint | `POST /api/callouts/link`, `POST /api/callouts/manual`, cron `import-callouts` 15 menit | `GET/POST/DELETE /api/callouts/link`, cron `import-callouts` 15 menit (GitHub Actions), saklar env `CALLOUT_SOURCES` |
+| Gerbang | Monitoring endpoint | Adapter dibangun setelah rekaman DevTools pemilik; wajib lulus workflow `axiom-spike` dari server; tanpa bypass Cloudflare atau otomasi browser. Gagal → Plan B (Mobula, berbayar) |
+
+Brief root `FADEMAN — Dev Brief.md` di repo tidak diubah.
+
 ## Addendum 2026-11-06: migrasi ke Robinhood Chain
 
 Keputusan pemilik project (2026-11-06) memindahkan FADEMAN dari Solana ke **Robinhood Chain** (EVM, Arbitrum Orbit L2). Addendum ini mengesampingkan bagian asli berikut di bawah: **Ringkasan** (kalimat "Chain tetap Solana"), **Kondisi repo saat ini** (catatan bahwa `wagmi`/`viem` "tidak relevan"), **Peta perubahan REKT → FADEMAN** (wallet-adapter Solana, transfer SPL), **Auth wallet** (verifikasi ed25519), **Impor callout pump.fun** (fitur dihapus seluruhnya), **Distribusi airdrop harian** (SPL → ERC-20), **Variabel env**, **Milestone 6**, dan **Pertanyaan terbuka** "Sumber MC dan likuiditas" (T4, ditutup: DexScreener) serta "pump.fun" (T6, ditutup: fitur dihapus). Isi asli di bawah tidak diubah. Rincian keputusan ada di `PRD.md` v0.4 dan `docs/DEPLOY-CHECKLIST.md` v2.

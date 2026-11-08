@@ -17,7 +17,7 @@ function num(v: unknown): number | null {
 }
 
 interface PairLike {
-  baseToken?: { address?: unknown };
+  baseToken?: { address?: unknown; symbol?: unknown };
   liquidity?: { usd?: unknown };
   marketCap?: unknown;
   fdv?: unknown;
@@ -30,7 +30,7 @@ interface PairLike {
 export function parseDexScreenerPairs(body: unknown, token: string): Market {
   if (!Array.isArray(body)) throw new Error("dexscreener: unexpected body (array expected)");
   const want = token.toLowerCase();
-  let best: { mc: number; liq: number } | null = null;
+  let best: { mc: number; liq: number; symbol: string | null } | null = null;
   for (const p of body as PairLike[]) {
     if (!p || typeof p !== "object") continue;
     const base = typeof p.baseToken?.address === "string" ? p.baseToken.address.toLowerCase() : null;
@@ -38,10 +38,11 @@ export function parseDexScreenerPairs(body: unknown, token: string): Market {
     const mc = num(p.marketCap) ?? num(p.fdv);
     if (mc === null) continue;
     const liq = num(p.liquidity?.usd) ?? 0;
-    if (best === null || liq > best.liq) best = { mc, liq };
+    const symbol = typeof p.baseToken?.symbol === "string" && p.baseToken.symbol.trim() ? p.baseToken.symbol.trim().slice(0, 32) : null;
+    if (best === null || liq > best.liq) best = { mc, liq, symbol };
   }
   if (best === null) return { mc: null, liq: 0, lastKnownMc: null, source: SOURCE };
-  return { mc: best.mc, liq: best.liq, lastKnownMc: best.mc, source: SOURCE };
+  return { mc: best.mc, liq: best.liq, lastKnownMc: best.mc, source: SOURCE, ...(best.symbol ? { symbol: best.symbol } : {}) };
 }
 
 export function createDexScreenerAdapter(chainId: number, fetchImpl: typeof fetch = fetch): PriceAdapter {

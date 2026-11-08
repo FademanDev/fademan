@@ -183,6 +183,8 @@ export function retryUpdate(row: PayoutRow, maxAttempts: number): PayoutUpdate |
 }
 
 const HEX64_RE = /\b(?:0x)?[0-9a-fA-F]{64}\b/g;
+/** JSON Web Tokens (integration session tokens, e.g. Axiom auth cookies). */
+const JWT_RE = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g;
 
 /** Error text safe for the database: viem's shortMessage when present, 64-hex secrets redacted, 500 chars max. */
 export function errorText(err: unknown, secrets: readonly string[] = []): string {
@@ -194,5 +196,5 @@ export function errorText(err: unknown, secrets: readonly string[] = []): string
     const bare = s.replace(/^0x/i, "");
     if (bare.length >= 16) msg = msg.split(bare).join("[redacted]");
   }
-  return msg.replace(HEX64_RE, "[redacted]").slice(0, 500);
+  return msg.replace(HEX64_RE, "[redacted]").replace(JWT_RE, "[redacted]").slice(0, 500);
 }

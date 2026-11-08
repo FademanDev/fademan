@@ -3,12 +3,15 @@ import { getEnv } from "@/lib/env";
 import { getServiceClient } from "@/lib/supabase/server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { MSG } from "@/lib/messages";
-import { buildSignMessage } from "@/lib/auth/message";
+import { buildMessageFor } from "@/lib/auth/message";
+import { getSession } from "@/lib/auth/current";
 import { generateNonce, nonceExpiry } from "@/lib/auth/nonce";
 import { tryNormalizeAddress } from "@/lib/auth/address";
 
 interface Body {
   address?: unknown;
+  /** Omitted = login. `link_axiom` needs a session for the same address (Callouts section). */
+  purpose?: unknown;
 }
 
 export const POST = handle(async (req) => {
@@ -16,6 +19,13 @@ export const POST = handle(async (req) => {
   const body = await readJson<Body>(req);
   const address = tryNormalizeAddress(body.address);
   if (address === null) throw new ApiError(400, "bad_request", "Invalid address.");
+  const purpose = body.purpose === undefined || body.purpose === "login" ? "login" : body.purpose === "link_axiom" ? "link_axiom" : null;
+  if (purpose === null) throw new ApiError(400, "bad_request", "Invalid purpose.");
+  if (purpose === "link_axiom") {
+    const session = getSession(req);
+    if (!session) throw new ApiError(401, "unauthorized", MSG.auth_session_expired);
+    if (session.address !== address) throw new ApiError(403, "address_mismatch", MSG.auth_mismatch);
+  }
 
   await enforceRateLimit("nonce_ip", clientIp(req), MSG.rate_limited);
   await enforceRateLimit("nonce_address", address, MSG.rate_limited);
@@ -25,7 +35,7 @@ export const POST = handle(async (req) => {
   const { error } = await getServiceClient().from("auth_nonces").insert({
     nonce,
     address,
-    purpose: "login",
+    purpose,
     issued_at: issued.toISOString(),
     expires_at: nonceExpiry(issued).toISOString(),
   });
@@ -33,6 +43,6 @@ export const POST = handle(async (req) => {
 
   const issuedAt = issued.toISOString();
   const env = getEnv();
-  const message = buildSignMessage({ address, uri: env.appUrl, chainId: env.chainId, nonce, issuedAt });
+  const message = buildMessageFor(purpose, { address, uri: env.appUrl, chainId: env.chainId, nonce, issuedAt });
   return json({ nonce, issuedAt, message }, { status: 201 });
 });

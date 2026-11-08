@@ -3,7 +3,8 @@ import { getEnv } from "@/lib/env";
 import { getServiceClient } from "@/lib/supabase/server";
 import { mostFadedToken } from "@/lib/score";
 import { nextDistributionAt, startOfUtcDay } from "@/lib/ranking";
-import { DAILY_POOL, MOST_FADED_MIN_CALLS } from "@/lib/rules";
+import { DAILY_POOL, IMPORT_DEGRADED_AFTER_MIN, MOST_FADED_MIN_CALLS } from "@/lib/rules";
+import { deskClosed } from "@/lib/env";
 
 /** GET /api/stats — Next distribution block, crowd accuracy, most faded token, flags. */
 export const GET = handle(async () => {
@@ -35,6 +36,21 @@ export const GET = handle(async () => {
     lastPayout = { day: lastDry.data.day, paidAt: null, wallets: count ?? 0, dryRun: true };
   }
 
+  // Outside callout import health (Plan A): degraded when the import is on and the latest finished run failed,
+  // or no run succeeded within IMPORT_DEGRADED_AFTER_MIN. Off / pre-launch → false.
+  let calloutsDegraded = false;
+  if (env.calloutSources.length > 0 && !deskClosed(env)) {
+    const { data: runs, error } = await db
+      .from("job_runs").select("ok, finished_at").eq("job", "import-callouts").not("finished_at", "is", null)
+      .order("finished_at", { ascending: false }).limit(1);
+    if (error) throw new Error(`job_runs.import: ${error.message}`);
+    const last = (runs ?? [])[0] as { ok: boolean | null; finished_at: string } | undefined;
+    if (last) {
+      const age = now.getTime() - new Date(last.finished_at).getTime();
+      calloutsDegraded = last.ok !== true || age > IMPORT_DEGRADED_AFTER_MIN * 60_000;
+    }
+  }
+
   const faded = mostFadedToken(((todayCalls.data ?? []) as { symbol: string; result: "right" | "wrong" }[]), MOST_FADED_MIN_CALLS);
   return json({
     pool: DAILY_POOL,
@@ -45,5 +61,6 @@ export const GET = handle(async () => {
     nextDistributionAt: nextDistributionAt(now).toISOString(),
     serverTime: now.toISOString(),
     payoutMode: env.payoutMode,
+    calloutsDegraded,
   });
 });

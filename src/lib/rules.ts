@@ -69,6 +69,17 @@ export const RATE_LIMITS = {
   verify_ip: { limit: 30, windowMs: 10 * 60_000 },
   verify_address: { limit: 10, windowMs: 10 * 60_000 },
   calls_address: { limit: 10, windowMs: 60_000 },
+  link_address: { limit: 10, windowMs: 10 * 60_000 },
   newsletter_ip: { limit: 5, windowMs: 10 * 60_000 },
 } as const;
 export type RateLimitKey = keyof typeof RATE_LIMITS;
+
+/**
+ * Outside callout import (F6 replacement, Plan A 2026-11-09).
+ * The import cron runs every IMPORT_INTERVAL_MIN; a callout older than IMPORT_MAX_LAG_MIN when first seen is skipped,
+ * because mc_start is read at import time (DexScreener has no historical market cap). TODO(decision): T3 [ASUMSI]
+ */
+export const IMPORT_INTERVAL_MIN = 15;
+export const IMPORT_MAX_LAG_MIN = 60;
+/** /api/stats flags the import as degraded when no successful run happened for this long. [ASUMSI] */
+export const IMPORT_DEGRADED_AFTER_MIN = 60;

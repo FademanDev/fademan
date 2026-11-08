@@ -4,3 +4,8 @@ export type PayoutMode = "dry_run" | "testnet" | "mainnet";
 export type ChainProvider = "mock" | "rpc";
 export type PriceProvider = "mock" | "dexscreener";
 export type NewsletterProvider = "noop" | "buttondown" | "beehiiv" | "mailchimp";
+/**
+ * Outside callout sources (F6 replacement, owner decision 2026-11-09, Plan A). `mock` = deterministic local source
+ * (never in production); `axiom` = Axiom callouts on Robinhood Chain through a dedicated account session.
+ */
+export type CalloutSourceName = "mock" | "axiom";

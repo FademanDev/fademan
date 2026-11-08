@@ -297,3 +297,30 @@ tr.new{animation:in var(--duration-in) ease-out}
   .nav-toggle{display:inline-flex}
   .links.open{display:flex;flex-basis:100%;flex-direction:column;gap:12px;padding-top:8px}
 }
+
+/* Fade your own callouts (template lines 251-277; section back 2026-11-09 as Axiom callouts, Plan A) */
+.link-steps{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.link-steps li{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border:1px solid var(--color-line);border-radius:14px;background:var(--color-panel);transition:border-color .2s,background .2s}
+.link-steps li div{display:grid;gap:2px;min-width:0}
+.link-steps b{font-family:var(--font-display);font-weight:400;font-size:19px}
+.link-steps li span:not(.ls-n){font-size:13.5px;color:var(--color-muted)}
+.ls-n{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--color-brass);color:var(--color-brass);display:grid;place-items:center;font-family:var(--font-mono);font-size:13px}
+.link-steps li.active{border-color:var(--color-brass)}
+.link-steps li.done .ls-n{background:var(--color-brass);color:var(--color-ink)}
+.co-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:20px;align-items:start}
+.co-link{padding:22px;display:grid;gap:16px}
+.sign-msg{margin:0;font-family:var(--font-mono);font-size:12.5px;line-height:1.7;color:var(--color-ink);background:var(--color-cream);border-radius:8px;padding:16px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sign-msg span{color:var(--color-paper-brass);font-weight:500}
+.co-status{font-size:14px;color:var(--color-muted);min-height:1.5em;margin:0}
+.co-status.ok{color:var(--color-right)}
+.co-status.err{color:var(--color-wrong)}
+.co-table{min-width:600px}
+.co-table td:first-child{font-family:var(--font-body);font-weight:600}
+.co-empty{color:var(--color-muted);font-family:var(--font-body)!important;white-space:normal!important;padding:28px 18px!important}
+.co-rules{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:28px}
+.co-rules div{display:grid;gap:6px;align-content:start;padding-top:14px;border-top:1px solid var(--color-brass)}
+.co-rules b{font-family:var(--font-display);font-weight:400;font-size:18px;line-height:1.2}
+.co-rules span{font-size:13.5px;color:var(--color-body-dim)}
+@media (max-width:1000px){.co-rules{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:900px){.co-grid{grid-template-columns:1fr}.link-steps{grid-template-columns:1fr}}
+@media (max-width:620px){.co-rules{grid-template-columns:1fr 1fr}}

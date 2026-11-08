@@ -36,6 +36,29 @@ export function buildSignMessage(input: SignMessageInput): string {
   ].join("\n");
 }
 
+/** Link statement, template lines 399-400 with "pump.fun" → "Axiom" (owner decision K5, 2026-11-09). */
+export const LINK_AXIOM_LINES = ["Link this wallet's Axiom callouts to FADEMAN.", "Only callouts posted after this signature count."] as const;
+
+/** Message signed to link Axiom callouts (purpose `link_axiom`). Same frame as sign-in, different statement. */
+export function buildLinkMessage(input: SignMessageInput): string {
+  return [
+    SIGN_IN_HEADER,
+    toChecksum(input.address),
+    "",
+    ...LINK_AXIOM_LINES,
+    "",
+    `URI: ${input.uri}`,
+    `Chain ID: ${input.chainId}`,
+    `Nonce: ${input.nonce}`,
+    `Issued at: ${input.issuedAt}`,
+  ].join("\n");
+}
+
+/** Message for a nonce purpose. */
+export function buildMessageFor(purpose: "login" | "link_axiom", input: SignMessageInput): string {
+  return purpose === "link_axiom" ? buildLinkMessage(input) : buildSignMessage(input);
+}
+
 /** Server-side check: the message the client claims to have signed must equal the rebuilt one. */
 export function messageMatches(expected: SignMessageInput, received: string): boolean {
   return buildSignMessage(expected) === received;

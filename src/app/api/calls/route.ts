@@ -62,18 +62,21 @@ export const POST = handle(async (req) => {
   );
 });
 
-/** GET /api/calls?address=&limit=&settled=1 — public list; calls on blocked mints are never returned. */
+/** GET /api/calls?address=&limit=&settled=1&source=desk|axiom — public list; calls on blocked mints are never returned. */
 export const GET = handle(async (req) => {
   const url = new URL(req.url);
   const addressRaw = url.searchParams.get("address");
   const address = addressRaw === null ? null : tryNormalizeAddress(addressRaw);
   const settledOnly = url.searchParams.get("settled") === "1";
+  const sourceRaw = url.searchParams.get("source");
+  if (sourceRaw !== null && sourceRaw !== "desk" && sourceRaw !== "axiom") throw new ApiError(400, "bad_source", "Invalid source.");
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? FEED_LIMIT) || FEED_LIMIT));
   if (addressRaw !== null && address === null) throw new ApiError(400, "bad_address", "Invalid address.");
 
   const db = getServiceClient();
   let q = db.from("calls").select("*").limit(limit);
   if (address) q = q.eq("address", address);
+  if (sourceRaw) q = q.eq("source", sourceRaw);
   if (settledOnly) q = q.in("result", ["right", "wrong", "void"]).order("settled_at", { ascending: false });
   else q = q.order("created_at", { ascending: false });
   const { data, error } = await q;

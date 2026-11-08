@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EnvError, validateEnv, type RawEnv, deskClosed } from "@/lib/env";
+import { EnvError, validateEnv, type RawEnv, deskClosed, calloutSourceEnabled } from "@/lib/env";
 
 const base: RawEnv = {
   NODE_ENV: "development",
@@ -116,5 +116,34 @@ describe("validateEnv (Robinhood Chain)", () => {
     expect(problemsOf({ ...base, CRON_SECRET: "short" })).toContain("CRON_SECRET must be at least 16 characters");
     expect(problemsOf({ ...base, SESSION_SECRET: "short" })).toContain("SESSION_SECRET must be at least 32 characters");
     expect(problemsOf({ ...base, NEXT_PUBLIC_APP_URL: "fademan.example" })).toContain("NEXT_PUBLIC_APP_URL must be an http(s) URL");
+  });
+});
+
+describe("CALLOUT_SOURCES (Plan A, 2026-11-09)", () => {
+  const axiom = { CALLOUT_SOURCES: "axiom", AXIOM_API_BASE: "https://rh-api.example", AXIOM_REFRESH_URL: "https://auth.example/refresh", INTEGRATION_TOKEN_KEY: "cd".repeat(32) };
+  it("empty or missing = import off", () => {
+    expect(validateEnv(base).calloutSources).toEqual([]);
+    expect(validateEnv({ ...base, CALLOUT_SOURCES: "" }).calloutSources).toEqual([]);
+  });
+  it("axiom needs its URLs and a 64-hex sealing key; values are exposed only when enabled", () => {
+    const env = validateEnv({ ...base, ...axiom });
+    expect(calloutSourceEnabled(env, "axiom")).toBe(true);
+    expect(env.integrationTokenKey).toBe("cd".repeat(32));
+    expect(problemsOf({ ...base, CALLOUT_SOURCES: "axiom" })).toEqual([
+      "AXIOM_API_BASE must be an http(s) URL when CALLOUT_SOURCES includes axiom",
+      "AXIOM_REFRESH_URL must be an http(s) URL when CALLOUT_SOURCES includes axiom",
+      "INTEGRATION_TOKEN_KEY must be 64 hex characters when CALLOUT_SOURCES includes axiom",
+    ]);
+    expect(problemsOf({ ...base, ...axiom, INTEGRATION_TOKEN_KEY: "0x" + "cd".repeat(32) })).toContain("INTEGRATION_TOKEN_KEY must be 64 hex characters when CALLOUT_SOURCES includes axiom");
+    const off = validateEnv({ ...base, AXIOM_API_BASE: axiom.AXIOM_API_BASE, INTEGRATION_TOKEN_KEY: axiom.INTEGRATION_TOKEN_KEY });
+    expect(off.axiomApiBase).toBeNull();
+    expect(off.integrationTokenKey).toBeNull();
+  });
+  it("unknown entries are refused; mock is refused in production; duplicates collapse", () => {
+    expect(problemsOf({ ...base, CALLOUT_SOURCES: "pumpfun" })).toContain("CALLOUT_SOURCES entries must be one of: mock, axiom");
+    expect(validateEnv({ ...base, CALLOUT_SOURCES: "mock, mock" }).calloutSources).toEqual(["mock"]);
+    const prod = { ...base, ...rpc, ...price, CHAIN_ID: "4663", NEXT_PUBLIC_CHAIN_ID: "4663", CHAIN_RPC_URL: "https://rpc.mainnet.chain.robinhood.com", VERCEL_ENV: "production" };
+    expect(problemsOf({ ...prod, CALLOUT_SOURCES: "mock" })).toContain("CALLOUT_SOURCES=mock is not allowed in production");
+    expect(problemsOf({ ...prod, ...axiom })).toEqual([]);
   });
 });
