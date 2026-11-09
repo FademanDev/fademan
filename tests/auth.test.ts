@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LINK_PUMPFUN_LINES, SIGN_IN_HEADER, STATEMENT, buildLinkMessage, buildMessageFor, buildSignMessage, messageMatches } from "@/lib/auth/message";
+// Official SIWS text builder/parser (installed with the wallet adapter): the reference Phantom's format follows.
+import { createSignInMessageText, parseSignInMessageText } from "@solana/wallet-standard-util";
+import { LINK_STATEMENT, STATEMENT, buildLinkMessage, buildMessageFor, buildSignMessage, messageMatches, siwsChainId, siwsDomain } from "@/lib/auth/message";
 import { checkNonce, generateNonce, isNonceFormat, nonceExpiry } from "@/lib/auth/nonce";
 import { SIGNATURE_RE, isSignatureFormat, signMessageForTest, verifySignedMessage } from "@/lib/auth/verify";
 import { NONCE_TTL_MIN } from "@/lib/rules";
@@ -10,42 +12,52 @@ const other = keypairFromSeed(9);
 
 const input = {
   address: me.address,
-  uri: "http://localhost:3000",
-  cluster: "devnet",
+  uri: "https://thefademan.lol",
+  cluster: "mainnet-beta",
   nonce: "0123456789abcdef0123456789abcdef",
   issuedAt: "2026-11-04T10:00:00.000Z",
 };
 
-describe("sign message (Sign-In-With-Solana style, template 396-403)", () => {
-  it("has the template header and statement plus URI and Cluster lines; the address is shown as-is", () => {
-    expect(buildSignMessage(input).split("\n")).toEqual([
-      "FADEMAN wants you to sign in with your Solana account:",
-      me.address,
-      "",
-      "Sign in to FADEMAN. No transaction, no approval.",
-      "",
-      "URI: http://localhost:3000",
-      "Cluster: devnet",
-      "Nonce: 0123456789abcdef0123456789abcdef",
-      "Issued at: 2026-11-04T10:00:00.000Z",
-    ]);
-    expect(SIGN_IN_HEADER).toContain("Solana");
-    expect(STATEMENT).toBe("Sign in to FADEMAN. No transaction, no approval.");
+describe("sign message: exact Sign-In With Solana format (Phantom hard-blocks anything else)", () => {
+  it("equals the official createSignInMessageText output byte for byte", () => {
+    const official = createSignInMessageText({
+      domain: "thefademan.lol", address: me.address, statement: STATEMENT, uri: "https://thefademan.lol",
+      version: "1", chainId: "mainnet", nonce: input.nonce, issuedAt: input.issuedAt,
+    });
+    expect(buildSignMessage(input)).toBe(official);
+    expect(buildLinkMessage(input)).toBe(createSignInMessageText({
+      domain: "thefademan.lol", address: me.address, statement: LINK_STATEMENT, uri: "https://thefademan.lol",
+      version: "1", chainId: "mainnet", nonce: input.nonce, issuedAt: input.issuedAt,
+    }));
+  });
+  it("parses back with the official SIWS parser (domain, address, chain, nonce)", () => {
+    for (const m of [buildSignMessage(input), buildLinkMessage(input), buildSignMessage({ ...input, uri: "http://localhost:3000", cluster: "devnet" })]) {
+      const parsed = parseSignInMessageText(m);
+      expect(parsed).not.toBeNull();
+      expect(parsed?.address).toBe(me.address);
+      expect(parsed?.nonce).toBe(input.nonce);
+    }
+    expect(parseSignInMessageText(buildSignMessage({ ...input, uri: "http://localhost:3000", cluster: "devnet" }))).toMatchObject({ domain: "localhost:3000", chainId: "devnet" });
+  });
+  it("first line is the bare domain (host[:port]); statements are single ASCII lines", () => {
+    expect(siwsDomain("https://thefademan.lol")).toBe("thefademan.lol");
+    expect(siwsDomain("http://localhost:3000/")).toBe("localhost:3000");
+    expect(siwsChainId("mainnet-beta")).toBe("mainnet");
+    expect(siwsChainId("devnet")).toBe("devnet");
+    for (const st of [STATEMENT, LINK_STATEMENT]) {
+      expect(st).not.toContain("\n");
+      expect(/^[\x20-\x7e]+$/.test(st)).toBe(true);
+    }
+    expect(LINK_STATEMENT).toBe("Link this wallet's pump.fun callouts to FADEMAN. Only callouts posted after this signature count.");
   });
   it("server rebuild must match byte-for-byte (another domain, cluster or trailing text is rejected)", () => {
     const msg = buildSignMessage(input);
     expect(messageMatches(input, msg)).toBe(true);
     expect(messageMatches({ ...input, uri: "https://evil.example" }, msg)).toBe(false);
-    expect(messageMatches({ ...input, cluster: "mainnet-beta" }, msg)).toBe(false);
+    expect(messageMatches({ ...input, cluster: "devnet" }, msg)).toBe(false);
     expect(messageMatches(input, `${msg}\nextra`)).toBe(false);
-  });
-  it("link message uses the template's pump.fun lines (399-400) in the same frame", () => {
-    const m = buildLinkMessage(input);
-    expect(m.split("\n").slice(3, 5)).toEqual([...LINK_PUMPFUN_LINES]);
-    expect(LINK_PUMPFUN_LINES[0]).toBe("Link this wallet's pump.fun callouts to FADEMAN.");
-    expect(m).not.toContain(STATEMENT);
-    expect(buildMessageFor("link_pumpfun", input)).toBe(m);
-    expect(buildMessageFor("login", input)).toBe(buildSignMessage(input));
+    expect(buildMessageFor("link_pumpfun", input)).toBe(buildLinkMessage(input));
+    expect(buildMessageFor("login", input)).toBe(msg);
   });
 });
 

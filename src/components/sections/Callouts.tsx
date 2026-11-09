@@ -17,7 +17,7 @@ import { revealIndex } from "@/lib/motion";
 import { ApiClientError, apiFetch } from "@/lib/client/api";
 import { MSG } from "@/lib/messages";
 import { getPublicEnv } from "@/lib/public-env";
-import { LINK_PUMPFUN_LINES, SIGN_IN_HEADER } from "@/lib/auth/message";
+import { LINK_STATEMENT, SIWS_VERSION, signInHeader, siwsChainId } from "@/lib/auth/message";
 import { agoShort, formatMcShort, settlesIn, shortAddress } from "@/lib/format";
 import { MIN_LIQUIDITY_USD } from "@/lib/rules";
 import type { PublicCall } from "@/types/db";
@@ -160,13 +160,14 @@ export function Callouts() {
           <div className="panel-h"><span>Link pump.fun profile</span></div>
           <div className="co-link">
             <pre className="sign-msg">
-              {SIGN_IN_HEADER}
+              {signInHeader(env.appUrl)}
               {"\n"}<span>{walletText}</span>{"\n\n"}
-              {LINK_PUMPFUN_LINES.join("\n")}
+              {LINK_STATEMENT}
               {"\n\n"}URI: {env.appUrl}
-              {"\n"}Cluster: {env.solanaCluster ?? "--"}
+              {"\n"}Version: {SIWS_VERSION}
+              {"\n"}Chain ID: {env.solanaCluster ? siwsChainId(env.solanaCluster) : "--"}
               {"\n"}Nonce: <span>{prep?.nonce ?? "--------"}</span>
-              {"\n"}Issued at: <span>{prep?.issuedAt ?? "--"}</span>
+              {"\n"}Issued At: <span>{prep?.issuedAt ?? "--"}</span>
             </pre>
             <div className="cta">
               {!authed && !preLaunch && <ConnectButton className="btn solid" />}
