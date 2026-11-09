@@ -4,7 +4,8 @@ import { tryNormalizeAddress } from "@/lib/auth/address";
 import { longestWrongStreak, mostWrongAbout, verdictFor, wrongRate, wrongScore } from "@/lib/score";
 import { periodStart, rankOf } from "@/lib/ranking";
 import { amountFor } from "@/lib/distribution";
-import { MIN_SETTLED, TOP_N } from "@/lib/rules";
+import { TOP_N, effectiveRules } from "@/lib/rules";
+import { getEnv } from "@/lib/env";
 import type { LeaderboardRpcRow } from "@/types/db";
 import type { Period, SettledCall } from "@/types/domain";
 
@@ -31,7 +32,7 @@ export const GET = handle(async (req) => {
   const score = wrongScore(wrong, right);
   if (rate === null || score === null) return json({ empty: true, address, period });
 
-  const { data: lb, error: lbErr } = await db.rpc("leaderboard", { p_period: "today", p_min_settled: MIN_SETTLED.today });
+  const { data: lb, error: lbErr } = await db.rpc("leaderboard", { p_period: "today", p_min_settled: effectiveRules(getEnv().testRules).minSettled.today });
   if (lbErr) throw new Error(`leaderboard rpc: ${lbErr.message}`);
   const rows = (lb ?? []) as LeaderboardRpcRow[];
   const rankToday = rankOf(rows.map((r) => ({ ...r, firstCallAt: r.first_call_at, wrongRate: Number(r.wrong_rate), longestWrongStreak: r.longest_wrong_streak })), address);
@@ -58,7 +59,7 @@ export const GET = handle(async (req) => {
       mostWrongAbout: mostWrongAbout(calls),
       rankToday,
       todaySettled,
-      minToday: MIN_SETTLED.today,
+      minToday: effectiveRules(getEnv().testRules).minSettled.today,
       estAirdrop,
     },
   });

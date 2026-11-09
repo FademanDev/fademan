@@ -1,23 +1,27 @@
-/** Block explorer links from viem's chain table (never literal URLs in components). Pure, client-safe. */
-import { SUPPORTED_CHAINS } from "@/lib/chain/chains";
-import { toChecksum } from "@/lib/auth/address";
+/**
+ * Solscan links per cluster (the only place the explorer base lives; components never hold literal URLs). Pure, client-safe.
+ */
+import type { SolanaCluster } from "@/lib/env-types";
 
-export function explorerBaseUrl(chainId: number | null | undefined): string | null {
-  if (typeof chainId !== "number") return null;
-  return SUPPORTED_CHAINS[chainId]?.blockExplorers?.default.url ?? null;
+export const EXPLORER_BASE = "https://solscan.io";
+export const EXPLORER_NAME = "Solscan";
+
+function suffix(cluster: SolanaCluster): string {
+  return cluster === "devnet" ? "?cluster=devnet" : "";
 }
 
-export function txUrl(chainId: number | null | undefined, hash: string): string | null {
-  const base = explorerBaseUrl(chainId);
-  return base ? `${base}/tx/${hash}` : null;
+export function explorerBaseUrl(cluster: SolanaCluster | null | undefined): string | null {
+  return cluster ? `${EXPLORER_BASE}${suffix(cluster)}` : null;
 }
 
-export function addressUrl(chainId: number | null | undefined, address: string): string | null {
-  const base = explorerBaseUrl(chainId);
-  if (!base) return null;
-  try {
-    return `${base}/address/${toChecksum(address)}`;
-  } catch {
-    return null;
-  }
+export function txUrl(cluster: SolanaCluster | null | undefined, signature: string): string | null {
+  return cluster ? `${EXPLORER_BASE}/tx/${encodeURIComponent(signature)}${suffix(cluster)}` : null;
+}
+
+export function addressUrl(cluster: SolanaCluster | null | undefined, address: string): string | null {
+  return cluster ? `${EXPLORER_BASE}/account/${encodeURIComponent(address.trim())}${suffix(cluster)}` : null;
+}
+
+export function tokenUrl(cluster: SolanaCluster | null | undefined, mint: string): string | null {
+  return cluster ? `${EXPLORER_BASE}/token/${encodeURIComponent(mint.trim())}${suffix(cluster)}` : null;
 }

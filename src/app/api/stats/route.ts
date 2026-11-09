@@ -3,7 +3,7 @@ import { getEnv } from "@/lib/env";
 import { getServiceClient } from "@/lib/supabase/server";
 import { mostFadedToken } from "@/lib/score";
 import { nextDistributionAt, startOfUtcDay } from "@/lib/ranking";
-import { DAILY_POOL, IMPORT_DEGRADED_AFTER_MIN, MOST_FADED_MIN_CALLS } from "@/lib/rules";
+import { DAILY_POOL, IMPORT_DEGRADED_AFTER_MIN, MOST_FADED_MIN_CALLS, effectiveRules } from "@/lib/rules";
 import { deskClosed } from "@/lib/env";
 
 /** GET /api/stats — Next distribution block, crowd accuracy, most faded token, flags. */
@@ -62,5 +62,11 @@ export const GET = handle(async () => {
     serverTime: now.toISOString(),
     payoutMode: env.payoutMode,
     calloutsDegraded,
+    /** Fast test rules active (TEST_RULES=1, dry_run only): the UI shows a "Test rules" label. */
+    testRules: env.testRules,
+    rules: (() => {
+      const r = effectiveRules(env.testRules);
+      return { callWindowHours: r.callWindowHours, minSettledToday: r.minSettled.today, minLiquidityUsd: r.minLiquidityUsd };
+    })(),
   });
 });

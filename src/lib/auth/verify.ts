@@ -1,32 +1,32 @@
-/**
- * EIP-191 (`personal_sign`) verification with viem. Pure (no I/O, no RPC): recovers the secp256k1 signer
- * and compares it with the claimed address. EOA only in Phase 4A; `verifier` can be swapped for
- * `publicClient.verifyMessage` (ERC-1271/6492) in Phase 4B [TERBUKA].
- */
-import { verifyMessage } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { isEvmAddress } from "@/lib/auth/address";
+/** ed25519 signature verification with tweetnacl + bs58 (brief "Auth wallet"). Pure (no I/O), client-safe. */
+import nacl from "tweetnacl";
+import bs58 from "bs58";
+import { isSolanaAddress } from "@/lib/auth/address";
 
-/** 65-byte EOA signature (r, s, v) as 0x hex. */
-export const SIGNATURE_RE = /^0x[0-9a-fA-F]{130}$/;
+/** A detached ed25519 signature is 64 bytes → 86-88 base58 characters. */
+export const SIGNATURE_RE = /^[1-9A-HJ-NP-Za-km-z]{80,90}$/;
 
-export type MessageVerifier = (args: { address: `0x${string}`; message: string; signature: `0x${string}` }) => Promise<boolean>;
-
-export function isSignatureFormat(v: unknown): v is `0x${string}` {
-  return typeof v === "string" && SIGNATURE_RE.test(v);
+export function isSignatureFormat(signature: string): boolean {
+  return SIGNATURE_RE.test(signature);
 }
 
-/** True when `signature` is a valid EIP-191 signature of `message` by `address`. Never throws. */
-export async function verifySignedMessage(message: string, signature: string, address: string, verifier: MessageVerifier = verifyMessage): Promise<boolean> {
-  if (!isEvmAddress(address) || !isSignatureFormat(signature)) return false;
+/**
+ * True when `signatureBase58` is a valid detached ed25519 signature of `message` by the key `address`.
+ * Any decoding problem returns false; nothing throws.
+ */
+export async function verifySignedMessage(message: string, signatureBase58: string, address: string): Promise<boolean> {
+  if (!isSolanaAddress(address) || !isSignatureFormat(signatureBase58)) return false;
   try {
-    return await verifier({ address: address as `0x${string}`, message, signature });
+    const pub = bs58.decode(address);
+    const sig = bs58.decode(signatureBase58);
+    if (pub.length !== nacl.sign.publicKeyLength || sig.length !== nacl.sign.signatureLength) return false;
+    return nacl.sign.detached.verify(new TextEncoder().encode(message), sig, pub);
   } catch {
     return false;
   }
 }
 
-/** Test helper: sign with a private key (0x + 64 hex). Not used by routes. */
-export async function signMessageForTest(message: string, privateKey: `0x${string}`): Promise<`0x${string}`> {
-  return privateKeyToAccount(privateKey).signMessage({ message });
+/** Test helper: sign with a 64-byte secret key and return base58. Not used by routes. */
+export function signMessageForTest(message: string, secretKey: Uint8Array): string {
+  return bs58.encode(nacl.sign.detached(new TextEncoder().encode(message), secretKey));
 }

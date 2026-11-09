@@ -1,0 +1,23 @@
+/* @solana/wallet-adapter-react-ui modal restyled to the FADEMAN palette (DESIGN_SYSTEM §3.15). */
+.wallet-adapter-modal-overlay{background:rgba(16,20,15,.7);backdrop-filter:blur(8px)}
+.wallet-adapter-modal-wrapper{background:var(--color-panel);border:1px solid var(--color-brass);border-radius:var(--radius-panel);box-shadow:0 24px 60px rgba(16,20,15,.5);font-family:var(--font-body);color:var(--color-cream)}
+.wallet-adapter-modal-title{font-family:var(--font-display);font-weight:400;font-size:26px;color:var(--color-cream);padding:40px 40px 20px}
+.wallet-adapter-modal-button-close{background:transparent;border:1px solid var(--color-line);border-radius:999px}
+.wallet-adapter-modal-button-close svg{fill:var(--color-muted)}
+.wallet-adapter-modal-button-close:hover{border-color:var(--color-brass)}
+.wallet-adapter-modal-list{padding:0 24px 24px;display:grid;gap:8px}
+.wallet-adapter-modal-list li{list-style:none}
+.wallet-adapter-modal-list .wallet-adapter-button{width:100%;justify-content:flex-start;gap:12px;font-family:var(--font-body);font-weight:600;font-size:14px;letter-spacing:.02em;padding:12px 18px;border:1px solid var(--color-line);border-radius:999px;background:transparent;color:var(--color-cream);transition:background var(--duration-fast),color var(--duration-fast),border-color var(--duration-fast)}
+.wallet-adapter-modal-list .wallet-adapter-button:hover{background:var(--color-brass);color:var(--color-ink);border-color:var(--color-brass)}
+.wallet-adapter-modal-list .wallet-adapter-button:focus-visible{outline:2px solid var(--color-brass-hi);outline-offset:3px}
+.wallet-adapter-modal-list .wallet-adapter-button-end-icon,.wallet-adapter-modal-list .wallet-adapter-button-start-icon{width:24px;height:24px}
+.wallet-adapter-modal-list-more{color:var(--color-muted);font-family:var(--font-body);font-size:13px;padding:8px 24px 20px}
+.wallet-adapter-modal-list-more:hover{color:var(--color-cream)}
+.wallet-adapter-modal-list-more svg{fill:currentColor}
+.wallet-adapter-modal-middle{padding:0 40px 32px;color:var(--color-muted)}
+.wallet-adapter-modal-middle-button{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-body);font-weight:600;font-size:14px;padding:12px 22px;border:1px solid var(--color-brass);border-radius:999px;background:var(--color-brass);color:var(--color-ink)}
+.wallet-adapter-modal-middle-button:hover{background:var(--color-brass-hi)}
+.wallet-adapter-modal-middle-button:focus-visible{outline:2px solid var(--color-brass-hi);outline-offset:3px}
+.wallet-adapter-modal-wrapper .wallet-adapter-modal-middle svg{opacity:.85}
+.wallet-adapter-modal-wrapper .wallet-adapter-modal-middle img{opacity:.85}
+@media (prefers-reduced-motion: reduce){.wallet-adapter-modal,.wallet-adapter-modal-wrapper{animation:none!important;transition:none!important}}

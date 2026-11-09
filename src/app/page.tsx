@@ -11,7 +11,7 @@ import { HallOfWrong } from "@/components/sections/HallOfWrong";
 import { FadeFeed } from "@/components/sections/FadeFeed";
 import { DailyFade, Footer, HouseRules, TheDesk } from "@/components/sections/StaticSections";
 
-/** Section order (F6 Callouts removed 2026-11-06, back as Axiom callouts 2026-11-09): Tape, Nav, Hero, How it works, Call Desk, Callouts, Wrong Score, Hall of Wrong, Fade Feed, House rules, The Desk, The Daily Fade, Footer.
+/** Section order (Solana edition: F6 "Fade your own callouts" restored 2026-11-09): Tape, Nav, Hero, How it works, Call Desk, Callouts, Wrong Score, Hall of Wrong, Fade Feed, House rules, The Desk, The Daily Fade, Footer.
  *  Nav sits outside `.wrap` since 2026-11-09 so it can stick full-width under the tape (DESIGN_SYSTEM §3.5). */
 export default function Home() {
   return (

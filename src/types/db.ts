@@ -7,6 +7,8 @@ export interface WalletRow {
   exclusion_reason: string | null;
   created_at: string;
   last_login_at: string | null;
+  /** Callout/buy import consent (brief `pumpfun_linked_at`); null = not linked. */
+  pumpfun_linked_at?: string | null;
 }
 
 export interface TokenRuleRow {
@@ -56,11 +58,12 @@ export interface DailyResultRow {
   share_pct: number | string;
   amount: number | string;
   payout_status: PayoutStatus;
+  /** Transaction signature (base58). */
   tx_hash: string | null;
-  /** Dispenser nonce bound to this row (bigint column; PostgREST returns a number or string). */
-  tx_nonce: number | string | null;
-  tx_from: string | null;
+  /** Signed transaction, base64 (re-broadcast verbatim while its blockhash is valid). */
   tx_raw: string | null;
+  /** Expiry of the transaction's blockhash (bigint column; PostgREST returns a number or string). */
+  last_valid_block_height: number | string | null;
   fail_kind: PayoutFailKind | null;
   sent_at: string | null;
   paid_at: string | null;

@@ -1,15 +1,16 @@
 /**
- * Deterministic callout source for local QA (CALLOUT_SOURCES=mock, refused in production by env.ts).
- * Every linked wallet "posts" one callout per IMPORT_INTERVAL_MIN slot on one of a few fixed mock tokens.
- * Pairs with PRICE_PROVIDER=mock, which prices any address. No network.
+ * Deterministic outside-call source for local QA (CALLOUT_SOURCES=mock, refused in production by env.ts).
+ * Every linked wallet "buys" one of a few fixed mock mints per IMPORT_INTERVAL_MIN slot, worth more than MIN_BUY_USD
+ * at mock prices. Pairs with PRICE_PROVIDER=mock, which prices any mint. No network.
  */
 import { IMPORT_INTERVAL_MIN } from "@/lib/rules";
 import type { CalloutSource, ExternalCallout, FetchCalloutsInput } from "@/lib/callouts/types";
 
+/** Valid base58 public keys (32 bytes) used only as mock mints. */
 export const MOCK_CALLOUT_TOKENS: readonly { token: string; symbol: string }[] = [
-  { token: "0x00000000000000000000000000000000000000c1", symbol: "MOCKA" },
-  { token: "0x00000000000000000000000000000000000000c2", symbol: "MOCKB" },
-  { token: "0x00000000000000000000000000000000000000c3", symbol: "MOCKC" },
+  { token: "BsxUk14ymg6h28bC6EYbVXoP17J1xsAnxNHtQa8v32J3", symbol: "MOCKA" },
+  { token: "D2aWB7z9pk9YPfqpWK6DSQvM9osSQwqjTJd3Q2u6jgn4", symbol: "MOCKB" },
+  { token: "EBCXcEuKspCPmD6SvPdqPJ3KJWSrs2WfxExCPVfHSMG5", symbol: "MOCKC" },
 ];
 
 function hash(s: string): number {
@@ -25,7 +26,8 @@ export function mockCalloutsFor(input: FetchCalloutsInput): ExternalCallout[] {
   if (postedAt.getTime() < input.since.getTime()) return [];
   return input.wallets.map((wallet) => {
     const pick = MOCK_CALLOUT_TOKENS[hash(`${wallet}:${slot}`) % MOCK_CALLOUT_TOKENS.length];
-    return { ref: `mock:${wallet}:${slot}`, wallet, token: pick.token, postedAt, symbolHint: pick.symbol };
+    // 500M tokens = mc / 2 at mock prices (1B supply): always well above MIN_BUY_USD
+    return { ref: `mock:${wallet}:${slot}`, wallet, token: pick.token, postedAt, symbolHint: pick.symbol, amount: 500_000_000 };
   });
 }
 

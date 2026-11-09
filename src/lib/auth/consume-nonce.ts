@@ -30,7 +30,7 @@ export function parseSignedClaim(body: unknown): SignedClaim {
 }
 
 /**
- * Verifies a signed claim for `purpose` (login by default, or link_axiom) and marks the nonce used
+ * Verifies a signed claim for `purpose` (login by default, or link_pumpfun) and marks the nonce used
  * (single use, atomic on used_at IS NULL). Throws 401 with the canonical message on any failure.
  */
 export async function consumeSignedNonce(claim: SignedClaim, expiredMessage: string, purpose: NoncePurpose = "login"): Promise<void> {
@@ -55,7 +55,7 @@ export async function consumeSignedNonce(claim: SignedClaim, expiredMessage: str
   const expected = buildMessageFor(purpose, {
     address: claim.address,
     uri: env.appUrl,
-    chainId: env.chainId,
+    cluster: env.solanaCluster,
     nonce: claim.nonce,
     issuedAt: new Date(row.issued_at).toISOString(),
   });

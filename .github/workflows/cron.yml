@@ -15,7 +15,7 @@ on:
     - cron: "5 0 * * *"     # distribute: 00:05 UTC snapshot + payouts
     - cron: "35 0 * * *"    # distribute: 00:35 UTC retry pass
     - cron: "30 0 * * *"    # newsletter: 00:30 UTC
-    - cron: "*/15 * * * *"  # import-callouts: outside callouts → UP calls (Plan A 2026-11-09; no-op while CALLOUT_SOURCES is empty)
+    - cron: "*/15 * * * *"  # import-callouts: linked-wallet buys (Helius) + pump.fun callouts → UP calls (no-op while CALLOUT_SOURCES is empty)
   workflow_dispatch:
     inputs:
       job:
@@ -63,7 +63,7 @@ jobs:
           test -n "$APP_URL" || { echo "FADEMAN_APP_URL secret is missing" >&2; exit 1; }
           test -n "$CRON_SECRET" || { echo "FADEMAN_CRON_SECRET secret is missing" >&2; exit 1; }
           # --retry covers transient 5xx/connection errors; the routes are idempotent (settle claims rows, snapshot is idempotent).
-          # import-callouts is never retried in a burst: a refused outside session must not be hammered (Plan A).
+          # import-callouts is never retried in a burst: a refusing outside source must not be hammered.
           retry="--retry 2 --retry-delay 20 --retry-all-errors"
           if [ "$JOB" = "import-callouts" ]; then retry=""; fi
           # shellcheck disable=SC2086

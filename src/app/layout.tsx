@@ -4,6 +4,7 @@ import "./globals.css";
 import "./components.css";
 import "./mascot.css";
 import "./motion.css";
+import "./wallet.css";
 import { BRAND_NAME, SITE_DESCRIPTION, THEME_COLOR_FELT } from "@/lib/brand";
 import { MOTION_BOOT_SCRIPT } from "@/lib/motion-boot";
 import { getPublicEnv } from "@/lib/public-env";

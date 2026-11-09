@@ -1,13 +1,17 @@
-/** Callout source registry: env CALLOUT_SOURCES → adapters. Server only. */
+/** Outside call source registry: env CALLOUT_SOURCES → adapters and the calls.source value each writes. Server only. */
 import "server-only";
 import type { CalloutSourceName } from "@/lib/env-types";
+import type { CallSource } from "@/types/domain";
 import type { CalloutSource } from "@/lib/callouts/types";
 import { mockCalloutSource } from "@/lib/callouts/mock";
-import { createAxiomSource } from "@/lib/callouts/axiom";
+import { createHeliusSource } from "@/lib/callouts/helius";
+import { createPumpfunSource } from "@/lib/callouts/pumpfun";
 
-/** calls.source value for each outside source. The mock source stands in for Axiom in local QA. */
-export const CALL_SOURCE_FOR: Readonly<Record<CalloutSourceName, "axiom">> = { mock: "axiom", axiom: "axiom" };
+/** calls.source per adapter. The mock source stands in for on-chain buys in local QA. */
+export const CALL_SOURCE_FOR: Readonly<Record<CalloutSourceName, Exclude<CallSource, "desk">>> = { mock: "onchain", helius: "onchain", pumpfun: "pumpfun" };
 
 export function getCalloutSource(name: CalloutSourceName): CalloutSource {
-  return name === "mock" ? mockCalloutSource : createAxiomSource();
+  if (name === "mock") return mockCalloutSource;
+  if (name === "helius") return createHeliusSource();
+  return createPumpfunSource();
 }

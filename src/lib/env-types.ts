@@ -1,11 +1,14 @@
-/** Env enumerations shared by pure modules and src/lib/env.ts (which must stay server-only). */
-export type PayoutMode = "dry_run" | "testnet" | "mainnet";
-/** `mock` = no RPC at all (Phase 4A); `rpc` = JSON-RPC against Robinhood Chain (Phase 4B+). */
-export type ChainProvider = "mock" | "rpc";
+/** Env enumerations shared by pure modules and src/lib/env.ts (which must stay server-only). Solana edition (2026-11-09). */
+export type PayoutMode = "dry_run" | "devnet" | "mainnet";
+/** `mock` = no RPC (local QA); `helius` = Helius RPC (balances, mint decimals, transfers, wallet history). */
+export type SolanaProvider = "mock" | "helius";
+/** Solana cluster the app targets (NEXT_PUBLIC_SOLANA_CLUSTER). */
+export type SolanaCluster = "mainnet-beta" | "devnet";
 export type PriceProvider = "mock" | "dexscreener";
 export type NewsletterProvider = "noop" | "buttondown" | "beehiiv" | "mailchimp";
 /**
- * Outside callout sources (F6 replacement, owner decision 2026-11-09, Plan A). `mock` = deterministic local source
- * (never in production); `axiom` = Axiom callouts on Robinhood Chain through a dedicated account session.
+ * Outside call sources (F6, owner decisions 2026-11-09): `helius` = buys from linked wallets read through Helius
+ * (calls.source = 'onchain'); `pumpfun` = pump.fun callouts (dormant: the pump.fun API answers a Cloudflare challenge
+ * to non-browser clients); `mock` = deterministic local source, refused in production.
  */
-export type CalloutSourceName = "mock" | "axiom";
+export type CalloutSourceName = "mock" | "helius" | "pumpfun";

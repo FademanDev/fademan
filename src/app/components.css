@@ -46,7 +46,7 @@ nav.top{display:flex;align-items:center;justify-content:space-between;gap:16px;p
 .ca button:hover{color:var(--color-ink);background:var(--color-brass);border-color:var(--color-brass)}
 .ca button:disabled{opacity:.5;cursor:not-allowed}
 .ca button:disabled:hover{color:var(--color-muted);background:none;border-color:var(--color-line)}
-/* pre-launch (NEXT_PUBLIC_FADE_TOKEN empty): status sentence instead of an address (owner wording 2026-11-09) */
+/* pre-launch (NEXT_PUBLIC_FADE_MINT empty): status sentence instead of an address (owner wording 2026-11-09) */
 .ca.pending code{font-family:var(--font-body);font-size:14px;letter-spacing:.01em;color:var(--color-muted);word-break:normal}
 .mascot{position:relative;justify-self:center;width:100%;max-width:470px;margin:0}
 .mascot::before{content:"";position:absolute;inset:8% 6% 2%;border:1px solid var(--color-brass);border-radius:50% 50% 8px 8px;opacity:.55}
@@ -298,7 +298,7 @@ tr.new{animation:in var(--duration-in) ease-out}
   .links.open{display:flex;flex-basis:100%;flex-direction:column;gap:12px;padding-top:8px}
 }
 
-/* Fade your own callouts (template lines 251-277; section back 2026-11-09 as Axiom callouts, Plan A) */
+/* Fade your own callouts (template lines 251-277; restored 2026-11-09, Solana edition) */
 .link-steps{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .link-steps li{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border:1px solid var(--color-line);border-radius:14px;background:var(--color-panel);transition:border-color .2s,background .2s}
 .link-steps li div{display:grid;gap:2px;min-width:0}
@@ -324,3 +324,12 @@ tr.new{animation:in var(--duration-in) ease-out}
 @media (max-width:1000px){.co-rules{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:900px){.co-grid{grid-template-columns:1fr}.link-steps{grid-template-columns:1fr}}
 @media (max-width:620px){.co-rules{grid-template-columns:1fr 1fr}}
+
+/* Hall of Wrong: expandable list of a wallet's calls (2026-11-09, "like Axiom callouts with the worst 10") */
+.row-toggle{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.row-toggle:hover,.row-toggle[aria-expanded="true"]{color:var(--color-brass-hi)}
+.row-toggle:focus-visible{outline:2px solid var(--color-brass-hi);outline-offset:3px;border-radius:4px}
+.calls-row > td{padding:0 18px 18px!important;background:var(--color-felt-hi)}
+.wallet-calls{width:100%;min-width:640px;font-size:13px}
+.wallet-calls th{color:var(--color-muted);font-weight:500}
+.wallet-calls-note{padding:16px 0;margin:0}

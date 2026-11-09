@@ -10,15 +10,14 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { CA_PENDING } from "@/lib/brand";
 import { getPublicEnv } from "@/lib/public-env";
-import { toChecksum } from "@/lib/auth/address";
 import type { MascotState } from "@/lib/score";
 
 const idx = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 export function Hero() {
-  const { fadeToken } = getPublicEnv();
+  const { fadeMint: fadeToken } = getPublicEnv();
   // CA box shows and copies the EIP-55 form of the $FADE contract address (empty → CA_PENDING, T2)
-  const fadeTokenDisplay = fadeToken ? toChecksum(fadeToken) : "";
+  const fadeTokenDisplay = fadeToken;
   const [copied, setCopied] = useState(false);
   const [state, setState] = useState<MascotState>("talk");
   const [reactKey, setReactKey] = useState(0);
@@ -59,7 +58,7 @@ export function Hero() {
   return (
     <header className="hero" id="top" ref={heroRef}>
       <div className="hero-copy">
-        <span className="label" style={idx(0)}>Fademan &amp; Co. · Robinhood Chain · Est. 2026</span>
+        <span className="label" style={idx(0)}>Fademan &amp; Co. · Solana · Est. 2026</span>
         <h1>
           <span className="h1-line" style={idx(0)}><span className="strike">Be right.</span></span>
           <br />

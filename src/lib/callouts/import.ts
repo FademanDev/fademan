@@ -1,5 +1,5 @@
 /**
- * Outside callout import job (cron /api/cron/import-callouts, every IMPORT_INTERVAL_MIN).
+ * Outside call import job (cron /api/cron/import-callouts, every IMPORT_INTERVAL_MIN): Helius buys and pump.fun callouts.
  * Flow per source: linked wallets → source.fetch → normalise → drop already-imported refs → precheck (pure)
  * → hold + market → finalizeImport (pure) → insert_call (atomic daily limit, 24h token cooldown, liquidity → excluded).
  * Never throws for a single bad callout; a source-level failure is reported in the summary and fails the job.
@@ -11,7 +11,7 @@ import { getMarketCached } from "@/lib/price";
 import { holdsMinimum } from "@/lib/chain";
 import { logger } from "@/lib/log";
 import { errorText } from "@/lib/payout";
-import { CALL_WINDOW_HOURS, IMPORT_MAX_LAG_MIN, MAX_CALLS_PER_DAY, MIN_LIQUIDITY_USD, TOKEN_COOLDOWN_HOURS } from "@/lib/rules";
+import { IMPORT_MAX_LAG_MIN, MAX_CALLS_PER_DAY, effectiveRules } from "@/lib/rules";
 import { finalizeImport, normalizeCallouts, precheckCallout, type SkipReason } from "@/lib/callouts/decide";
 import { CALL_SOURCE_FOR, getCalloutSource } from "@/lib/callouts";
 import type { CalloutSourceName } from "@/lib/env-types";
@@ -41,10 +41,10 @@ const bump = (s: SourceSummary, reason: ImportSkip) => {
 };
 
 async function linkedWallets(): Promise<Map<string, Date>> {
-  const { data, error } = await getServiceClient().from("wallets").select("address, axiom_linked_at").not("axiom_linked_at", "is", null);
+  const { data, error } = await getServiceClient().from("wallets").select("address, pumpfun_linked_at").not("pumpfun_linked_at", "is", null);
   if (error) throw new Error(`wallets select: ${error.message}`);
   const out = new Map<string, Date>();
-  for (const r of (data ?? []) as { address: string; axiom_linked_at: string }[]) out.set(r.address.toLowerCase(), new Date(r.axiom_linked_at));
+  for (const r of (data ?? []) as { address: string; pumpfun_linked_at: string }[]) out.set(r.address, new Date(r.pumpfun_linked_at));
   return out;
 }
 
@@ -59,7 +59,7 @@ async function blockedTokens(mints: string[]): Promise<Set<string>> {
   if (mints.length === 0) return new Set();
   const { data, error } = await getServiceClient().from("token_rules").select("mint, blocked").in("mint", mints);
   if (error) throw new Error(`token_rules select: ${error.message}`);
-  return new Set(((data ?? []) as { mint: string; blocked: boolean }[]).filter((r) => r.blocked).map((r) => r.mint.toLowerCase()));
+  return new Set(((data ?? []) as { mint: string; blocked: boolean }[]).filter((r) => r.blocked).map((r) => r.mint));
 }
 
 async function importFrom(name: CalloutSourceName, linked: Map<string, Date>, now: Date): Promise<SourceSummary> {
@@ -67,6 +67,7 @@ async function importFrom(name: CalloutSourceName, linked: Map<string, Date>, no
   const db = getServiceClient();
   const summary: SourceSummary = { ok: true, fetched: 0, imported: 0, excluded: 0, skipped: {}, failed: 0 };
   const callSource = CALL_SOURCE_FOR[name];
+  const rules = effectiveRules(env.testRules);
 
   const earliestLink = Math.min(...[...linked.values()].map((d) => d.getTime()));
   const since = new Date(Math.max(earliestLink, now.getTime() - IMPORT_MAX_LAG_MIN * 60_000));
@@ -84,7 +85,7 @@ async function importFrom(name: CalloutSourceName, linked: Map<string, Date>, no
       bump(summary, "duplicate");
       continue;
     }
-    const pre = precheckCallout(c, { linkedAt: linked.get(c.wallet) ?? null, now, fadeToken: env.fadeToken, rule: { blocked: blocked.has(c.token) } });
+    const pre = precheckCallout(c, { linkedAt: linked.get(c.wallet) ?? null, now, fadeMint: env.fadeMint, rule: { blocked: blocked.has(c.token) } });
     if (pre) {
       bump(summary, pre);
       continue;
@@ -118,10 +119,10 @@ async function importFrom(name: CalloutSourceName, linked: Map<string, Date>, no
         p_mc_start: row.mcStart,
         p_liq_start: row.liqStart,
         p_price_source: row.priceSource,
-        p_min_liquidity: MIN_LIQUIDITY_USD,
+        p_min_liquidity: rules.minLiquidityUsd,
         p_max_per_day: MAX_CALLS_PER_DAY,
-        p_cooldown_hours: TOKEN_COOLDOWN_HOURS,
-        p_window_hours: CALL_WINDOW_HOURS,
+        p_cooldown_hours: rules.tokenCooldownHours,
+        p_window_hours: rules.callWindowHours,
         p_source_created_at: row.sourceCreatedAt.toISOString(),
       });
       if (error) {

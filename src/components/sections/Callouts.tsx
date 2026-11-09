@@ -1,24 +1,23 @@
 "use client";
 /**
- * Fade your own callouts (template lines 380-430, F6 replacement 2026-11-09, Plan A). Copy exactly as the template with
- * "pump.fun" → "Axiom" and "Solana" → "Robinhood Chain" (owner decision K5). The wallet signs a `link_axiom` message;
- * from then on its Axiom callouts are imported by the cron as UP calls and settle at T+24h like desk calls.
+ * Fade your own callouts (template lines 380-430, brief F6). Copy verbatim from the template (pump.fun, Solana) plus one
+ * added line (owner decision 2026-11-09, [ASUMSI]): buys from the linked wallet count as UP calls too (Helius source;
+ * the pump.fun source is dormant while pump.fun answers a Cloudflare challenge to servers). The wallet signs a
+ * `link_pumpfun` message; from then on the cron imports its callouts/buys as UP calls that settle at T+24h like desk calls.
  */
 import { useCallback, useEffect, useState } from "react";
-import { useSignMessage } from "wagmi";
 import { Mascot } from "@/components/mascot/Mascot";
 import { ALT } from "@/components/mascot/poses";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
-import { useSession } from "@/components/wallet/SessionProvider";
+import { useSession, type LinkPrep } from "@/components/wallet/SessionProvider";
 import { ResultPill } from "@/components/ui/Pill";
 import { Reveal, RevealGroup } from "@/components/ui/Reveal";
 import { useStats } from "@/hooks/useStats";
 import { revealIndex } from "@/lib/motion";
-import { ApiClientError, apiFetch, postJson } from "@/lib/client/api";
+import { ApiClientError, apiFetch } from "@/lib/client/api";
 import { MSG } from "@/lib/messages";
 import { getPublicEnv } from "@/lib/public-env";
-import { LINK_AXIOM_LINES, SIGN_IN_HEADER } from "@/lib/auth/message";
-import { toChecksum } from "@/lib/auth/address";
+import { LINK_PUMPFUN_LINES, SIGN_IN_HEADER } from "@/lib/auth/message";
 import { agoShort, formatMcShort, settlesIn, shortAddress } from "@/lib/format";
 import { MIN_LIQUIDITY_USD } from "@/lib/rules";
 import type { PublicCall } from "@/types/db";
@@ -30,29 +29,28 @@ const usdK = (v: number) => `$${Math.round(v / 1000)}K`;
 export function Callouts() {
   const s = useSession();
   const { stats } = useStats();
-  const { signMessageAsync } = useSignMessage();
   const env = getPublicEnv();
-  const preLaunch = !env.fadeToken;
+  const preLaunch = !env.fadeMint;
 
   const [linkedAt, setLinkedAt] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "", text: MSG.co_not_linked });
-  const [nonce, setNonce] = useState<{ nonce: string; issuedAt: string } | null>(null);
+  const [prep, setPrep] = useState<LinkPrep | null>(null);
   const [rows, setRows] = useState<PublicCall[] | null>(null);
 
   const authed = s.status === "authed" && s.address !== null;
 
   const loadRows = useCallback(async (address: string) => {
     try {
-      const r = await apiFetch<{ calls: PublicCall[] }>(`/api/calls?address=${address}&source=axiom&limit=50`);
+      const r = await apiFetch<{ calls: PublicCall[] }>(`/api/calls?address=${encodeURIComponent(address)}&source=imported&limit=50`);
       setRows(r.calls);
     } catch {
       setRows([]);
     }
   }, []);
 
-  // Link status + imported callouts of the signed-in wallet.
+  // Link status + imported calls of the signed-in wallet.
   useEffect(() => {
     let alive = true;
     const run = async () => {
@@ -91,18 +89,11 @@ export function Callouts() {
     }
     setBusy(true);
     try {
-      const n = await postJson<{ nonce: string; issuedAt: string; message: string }>("/api/auth/nonce", { address: s.address, purpose: "link_axiom" });
-      setNonce({ nonce: n.nonce, issuedAt: n.issuedAt });
+      const p = await s.prepareLink();
+      setPrep(p);
       setStatus({ kind: "", text: MSG.co_waiting_signature });
-      let signature: string;
-      try {
-        signature = await signMessageAsync({ message: n.message });
-      } catch {
-        setStatus({ kind: "err", text: MSG.auth_declined });
-        return;
-      }
-      const r = await postJson<{ linkedAt: string }>("/api/callouts/link", { address: s.address, nonce: n.nonce, signature, message: n.message });
-      setLinkedAt(r.linkedAt);
+      const at = await s.completeLink(p);
+      setLinkedAt(at);
       setStatus({ kind: "ok", text: MSG.co_linked(shortAddress(s.address)) });
       await loadRows(s.address);
     } catch (err) {
@@ -119,7 +110,7 @@ export function Callouts() {
     try {
       await apiFetch("/api/callouts/link", { method: "DELETE" });
       setLinkedAt(null);
-      setNonce(null);
+      setPrep(null);
       setStatus({ kind: "", text: MSG.co_unlinked });
     } catch (err) {
       setStatus({ kind: "err", text: err instanceof ApiClientError ? err.message : MSG.generic });
@@ -132,9 +123,10 @@ export function Callouts() {
   const step = !s.walletAddress ? 1 : !linkedAt ? 2 : 4;
   const stepCls = (k: number) => (k < step ? "done" : k === step ? "active" : "");
 
-  const walletText = s.walletAddress ? toChecksum(s.walletAddress) : "— connect a wallet first —";
+  const walletText = s.walletAddress ?? "— connect a wallet first —";
   const right = rows?.filter((c) => c.result === "right").length ?? 0;
   const wrong = rows?.filter((c) => c.result === "wrong").length ?? 0;
+  const minLiquidity = stats?.rules?.minLiquidityUsd ?? MIN_LIQUIDITY_USD;
 
   return (
     <section id="callouts">
@@ -143,13 +135,15 @@ export function Callouts() {
           <Mascot pose="crystal" alt={ALT.headCallouts} size="head" live={false} />
           <h2>Fade your own callouts</h2>
         </div>
-        <p>Link the wallet behind your Axiom profile. Every callout you post after that becomes an UP call on Fademan, settled 24 hours later on market cap.</p>
+        <p>
+          Link the wallet behind your pump.fun profile. Every callout you post after that becomes an UP call on Fademan, settled 24 hours later on market cap. {MSG.co_buys_count}
+        </p>
       </Reveal>
 
       <RevealGroup as="ol" className="link-steps">
         <li className={stepCls(1)} data-reveal-item style={revealIndex(0)}>
           <span className="ls-n">1</span>
-          <div><b>Connect wallet</b><span>The same wallet as your Axiom profile.</span></div>
+          <div><b>Connect wallet</b><span>The same wallet as your pump.fun profile.</span></div>
         </li>
         <li className={stepCls(2)} data-reveal-item style={revealIndex(1)}>
           <span className="ls-n">2</span>
@@ -163,16 +157,16 @@ export function Callouts() {
 
       <div className="co-grid">
         <div className="panel">
-          <div className="panel-h"><span>Link Axiom profile</span></div>
+          <div className="panel-h"><span>Link pump.fun profile</span></div>
           <div className="co-link">
             <pre className="sign-msg">
               {SIGN_IN_HEADER}
               {"\n"}<span>{walletText}</span>{"\n\n"}
-              {LINK_AXIOM_LINES.join("\n")}
+              {LINK_PUMPFUN_LINES.join("\n")}
               {"\n\n"}URI: {env.appUrl}
-              {"\n"}Chain ID: {env.chainId ?? "--"}
-              {"\n"}Nonce: <span>{nonce?.nonce ?? "--------"}</span>
-              {"\n"}Issued at: <span>{nonce?.issuedAt ?? "--"}</span>
+              {"\n"}Cluster: {env.solanaCluster ?? "--"}
+              {"\n"}Nonce: <span>{prep?.nonce ?? "--------"}</span>
+              {"\n"}Issued at: <span>{prep?.issuedAt ?? "--"}</span>
             </pre>
             <div className="cta">
               {!authed && !preLaunch && <ConnectButton className="btn solid" />}
@@ -231,7 +225,7 @@ export function Callouts() {
       <div className="co-rules">
         <div><b>From the link onward</b><span>Callouts posted before you signed are ignored, so nobody can import a hand-picked history.</span></div>
         <div><b>One per token per 24h</b><span>Repeat callouts on the same coin inside 24 hours count once.</span></div>
-        <div><b>Minimum liquidity</b><span>{`Coins below ${usdK(MIN_LIQUIDITY_USD)} liquidity at call time are excluded. No farming with dead launches.`}</span></div>
+        <div><b>Minimum liquidity</b><span>{`Coins below ${usdK(minLiquidity)} liquidity at call time are excluded. No farming with dead launches.`}</span></div>
         <div><b>±0.5% is a void</b><span>A callout that ends flat counts neither way.</span></div>
         <div><b>No tragedy coins</b><span>Tokens about a real person&apos;s death or a real disaster are excluded and never appear in the Fade Feed.</span></div>
       </div>

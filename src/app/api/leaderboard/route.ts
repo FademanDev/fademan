@@ -3,7 +3,7 @@ import { getEnv } from "@/lib/env";
 import { getServiceClient } from "@/lib/supabase/server";
 import { amountFor, sharePct } from "@/lib/distribution";
 import { periodStart } from "@/lib/ranking";
-import { MIN_SETTLED } from "@/lib/rules";
+import { effectiveRules } from "@/lib/rules";
 import type { DailyResultRow, LeaderboardRpcRow } from "@/types/db";
 import type { Period } from "@/types/domain";
 
@@ -14,7 +14,8 @@ export const GET = handle(async (req) => {
   if (period === null) throw new ApiError(400, "bad_period", "period must be today, week or all.");
 
   const db = getServiceClient();
-  const minCalls = MIN_SETTLED[period];
+  const env = getEnv();
+  const minCalls = effectiveRules(env.testRules).minSettled[period];
   const { data, error } = await db.rpc("leaderboard", { p_period: period, p_min_settled: minCalls });
   if (error) throw new Error(`leaderboard rpc: ${error.message}`);
   const rows = (data ?? []) as LeaderboardRpcRow[];
@@ -23,7 +24,8 @@ export const GET = handle(async (req) => {
     return json({
       period,
       minCalls,
-      payoutMode: getEnv().payoutMode,
+      payoutMode: env.payoutMode,
+      testRules: env.testRules,
       rows: rows.map((r) => ({
         rank: r.rank, address: r.address, calls: r.settled, wrongRate: Number(r.wrong_rate), wrongStreak: r.longest_wrong_streak,
         poolShare: r.excluded_from_pool ? 0 : sharePct(r.rank), estFade: r.excluded_from_pool ? 0 : amountFor(r.rank), excludedFromPool: r.excluded_from_pool,

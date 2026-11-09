@@ -1,5 +1,7 @@
 # Rencana impor callout setelah migrasi ke Robinhood Chain
 
+> **Status akhir 2026-11-09:** Plan A (Axiom) berhenti di gerbang (Mac 200, server GitHub 425 dua kali). Bimo memutuskan kembali ke **Solana** (branch `solana-migration`). Di sana pump.fun juga ternyata memblokir klien non-browser (Cloudflare 403), sehingga sumber call otomatis = **transaksi beli wallet tertaut lewat Helius** (`src/lib/callouts/helius.ts` + `buys.ts`), pump.fun dorman. Dokumen ini disimpan sebagai riwayat; acuan aktif = `ARCHITECTURE.md` §6.5 dan `docs/DEPLOY-CHECKLIST.md` §4.
+
 v0.2 · 2026-11-09 · Status: **Plan A dieksekusi 2026-11-09** (keputusan K1 likuiditas tetap $15K, K2 ikuti kolom "Dicek di" brief = allowlist tidak dicek saat impor, K5 section template; K3/K4/K6 default). Fondasi + migrasi `0005` + UI + alat spike + adapter Axiom (dari rekaman DevTools pemilik) selesai; menunggu gerbang `axiom-spike`. Tabel `import_cursors` di rencana ini tidak dibuat (dedup cukup lewat unique `source_ref`). Langkah rollout: `docs/DEPLOY-CHECKLIST.md` §3. Hasil cek 2026-11-09: Mobula menolak paket gratis ("API access is unavailable on the Free plan"), jadi Plan B butuh langganan. Dua rencana siap pakai untuk menggantikan fitur F6 "Impor callout pump.fun" yang dihapus 2026-11-06. Pemilik project memilih salah satu setelah launch, sesuai kebutuhan.
 
 Cara memulai di sesi Claude Code: tulis **"eksekusi Plan A"** atau **"eksekusi Plan B"**. Mulai dari Fase 0 plan itu; jangan lompat ke kode sebelum Fase 0 lulus.
