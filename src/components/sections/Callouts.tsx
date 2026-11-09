@@ -4,6 +4,7 @@
  * added line (owner decision 2026-11-09, [ASUMSI]): buys from the linked wallet count as UP calls too (Helius source;
  * the pump.fun source is dormant while pump.fun answers a Cloudflare challenge to servers). The wallet signs a
  * `link_pumpfun` message; from then on the cron imports its callouts/buys as UP calls that settle at T+24h like desk calls.
+ * v2 UI 2026-11-10 (fademan-v2.html lines 2870-3012): markup/classes only; the link flow is unchanged.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Mascot } from "@/components/mascot/Mascot";
@@ -129,16 +130,21 @@ export function Callouts() {
   const minLiquidity = stats?.rules?.minLiquidityUsd ?? MIN_LIQUIDITY_USD;
 
   return (
-    <section id="callouts">
-      <Reveal className="sec-head" blur>
-        <div className="head-art">
-          <Mascot pose="crystal" alt={ALT.headCallouts} size="head" live={false} />
-          <h2>Fade your own callouts</h2>
+    <section id="callouts" className="wrap sec" aria-labelledby="co-title">
+      <div className="sec-head">
+        <div className="row">
+          <Reveal className="flex items-end gap-4">
+            <Mascot pose="crystal" alt={ALT.headCallouts} size="head" anim="sway" live={false} className="head-mascot" />
+            <div className="grid gap-3">
+              <span className="label">pump.fun import</span>
+              <h2 id="co-title">Fade your own callouts</h2>
+            </div>
+          </Reveal>
+          <Reveal as="p">
+            Link the wallet behind your pump.fun profile. Every callout you post after that becomes an UP call on Fademan, settled 24 hours later on market cap. {MSG.co_buys_count}
+          </Reveal>
         </div>
-        <p>
-          Link the wallet behind your pump.fun profile. Every callout you post after that becomes an UP call on Fademan, settled 24 hours later on market cap. {MSG.co_buys_count}
-        </p>
-      </Reveal>
+      </div>
 
       <RevealGroup as="ol" className="link-steps">
         <li className={stepCls(1)} data-reveal-item style={revealIndex(0)}>
@@ -155,8 +161,8 @@ export function Callouts() {
         </li>
       </RevealGroup>
 
-      <div className="co-grid">
-        <div className="panel">
+      <RevealGroup className="co-grid">
+        <div className="panel" data-reveal-item style={revealIndex(0)}>
           <div className="panel-h"><span>Link pump.fun profile</span></div>
           <div className="co-link">
             <pre className="sign-msg">
@@ -189,7 +195,7 @@ export function Callouts() {
           </div>
         </div>
 
-        <div className="panel">
+        <div className="panel" data-reveal-item style={revealIndex(1)}>
           <div className="panel-h">
             <span>Imported callouts</span>
             <span className="mono">{rows && rows.length > 0 ? `${wrong} wrong · ${right} right` : "—"}</span>
@@ -204,7 +210,7 @@ export function Callouts() {
                   <tr><td colSpan={6} className="co-empty">{MSG.co_empty}</td></tr>
                 )}
                 {rows?.map((c) => (
-                  <tr key={c.id}>
+                  <tr key={c.id} className="new">
                     <td>${c.symbol}</td>
                     <td>{agoShort(new Date(c.sourceCreatedAt ?? c.createdAt))}</td>
                     <td>{formatMcShort(c.mcStart)}</td>
@@ -221,15 +227,15 @@ export function Callouts() {
             </table>
           </div>
         </div>
-      </div>
+      </RevealGroup>
 
-      <div className="co-rules">
-        <div><b>From the link onward</b><span>Callouts posted before you signed are ignored, so nobody can import a hand-picked history.</span></div>
-        <div><b>One per token per 24h</b><span>Repeat callouts on the same coin inside 24 hours count once.</span></div>
-        <div><b>Minimum liquidity</b><span>{`Coins below ${usdK(minLiquidity)} liquidity at call time are excluded. No farming with dead launches.`}</span></div>
-        <div><b>±0.5% is a void</b><span>A callout that ends flat counts neither way.</span></div>
-        <div><b>No tragedy coins</b><span>Tokens about a real person&apos;s death or a real disaster are excluded and never appear in the Fade Feed.</span></div>
-      </div>
+      <RevealGroup className="co-rules">
+        <div data-reveal-item style={revealIndex(0)}><b>From the link onward</b><span>Callouts posted before you signed are ignored, so nobody can import a hand-picked history.</span></div>
+        <div data-reveal-item style={revealIndex(1)}><b>One per token per 24h</b><span>Repeat callouts on the same coin inside 24 hours count once.</span></div>
+        <div data-reveal-item style={revealIndex(2)}><b>Minimum liquidity</b><span>{`Coins below ${usdK(minLiquidity)} liquidity at call time are excluded. No farming with dead launches.`}</span></div>
+        <div data-reveal-item style={revealIndex(3)}><b>±0.5% is a void</b><span>A callout that ends flat counts neither way.</span></div>
+        <div data-reveal-item style={revealIndex(4)}><b>No tragedy coins</b><span>Tokens about a real person&apos;s death or a real disaster are excluded and never appear in the Fade Feed.</span></div>
+      </RevealGroup>
     </section>
   );
 }

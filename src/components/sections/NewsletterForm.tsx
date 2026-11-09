@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { ApiClientError, postJson } from "@/lib/client/api";
+import { popConfetti } from "@/lib/client/confetti";
 import { MSG } from "@/lib/messages";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; // template line 768
@@ -23,6 +24,7 @@ export function NewsletterForm() {
       const r = await postJson<{ ok: true; message: string }>("/api/newsletter", { email: email.trim() });
       setMsg({ cls: "ok", text: r.message });
       setEmail("");
+      void popConfetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } }, ["--color-felt", "--color-brass", "--color-wrong"]);
     } catch (err) {
       setMsg({ cls: "err", text: err instanceof ApiClientError ? err.message : MSG.generic });
     } finally {

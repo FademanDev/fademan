@@ -1,7 +1,11 @@
 "use client";
-/** Your Wrong Score (template lines 432-471, USER_FLOWS §5). Real scan log; empty state instead of sample numbers. */
+/** Your Wrong Score (USER_FLOWS §5; v2 UI 2026-11-10, fademan-v2.html lines 3014-3119 + 4327-4454). Real scan log;
+ *  empty state instead of sample numbers. A fresh verdict pops the mascot in (GSAP) and, at 80+, fires confetti. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot/Mascot";
+import type { MascotAnim } from "@/components/mascot/Mascot2D";
+import { popConfetti } from "@/lib/client/confetti";
+import { gsap } from "@/lib/client/gsap";
 import { ALT } from "@/components/mascot/poses";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { useSession } from "@/components/wallet/SessionProvider";
@@ -28,6 +32,8 @@ interface ScoreResponse {
   mascotState?: MascotState;
   stats?: { settled: number; wrong: number; right: number; longestWrongStreak: number; mostWrongAbout: string | null; rankToday: number | null; todaySettled: number; minToday: number; estAirdrop: number };
 }
+
+const POSE_ANIM: Partial<Record<MascotPose, MascotAnim>> = { paper: "jump", confident: "bob", waiting: "rock", analyst: "sway" };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -69,6 +75,7 @@ export function WrongScore() {
         setLog((l) => [...l, "> verdict ready."]);
         setData(r);
         setFlash((f) => f + 1);
+        if ((r.score ?? 0) >= 80) void popConfetti({ particleCount: 160, spread: 100, origin: { y: 0.55 } });
       } catch {
         setLog((l) => [...l, "> Fademan is away from the desk. Try again shortly."]);
       }
@@ -87,12 +94,18 @@ export function WrongScore() {
     return () => window.clearTimeout(id);
   }, [address, period, scan]);
 
+  const artRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = cardRef.current;
     if (!el || !flash || reduced) return;
     el.classList.remove("flash");
     void el.offsetWidth;
     el.classList.add("flash");
+    const img = artRef.current?.querySelector("img");
+    const tween = img ? gsap.fromTo(img, { scale: 0.5, rotation: -15, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.8, ease: "back.out(2.2)", clearProps: "scale,rotation,opacity" }) : null;
+    return () => {
+      tween?.kill();
+    };
   }, [flash, reduced]);
 
   const judge = (e: React.FormEvent) => {
@@ -108,11 +121,18 @@ export function WrongScore() {
   const verdictAlt = ALT.verdict[pose] ?? ALT.step[pose] ?? "Fademan";
 
   return (
-    <section id="score">
-      <Reveal className="sec-head" blur>
-        <h2>Your Wrong Score</h2>
-        <p>Fademan reads every call your wallet has settled and gives you a score out of 100, a verdict, and your rank. Higher means more wrong.</p>
-      </Reveal>
+    <section id="score" className="wrap sec" aria-labelledby="score-title">
+      <div className="sec-head">
+        <div className="row">
+          <Reveal className="grid gap-3">
+            <span className="label">Your Wrong Score</span>
+            <h2 id="score-title">
+              How wrong are you, <span className="text-wrong italic">officially</span>?
+            </h2>
+          </Reveal>
+          <Reveal as="p">Fademan reads every call your wallet has settled and gives you a score out of 100, a verdict, and your rank. Higher means more wrong.</Reveal>
+        </div>
+      </div>
       <RevealGroup className="score-grid">
         <div className="panel scan" data-reveal-item style={revealIndex(0)}>
           <div className="panel-h">
@@ -160,11 +180,11 @@ export function WrongScore() {
                 <CountUp as="b" value={hasData && data?.score !== undefined ? data.score : null} format={String} placeholder="—" active={numInView} />
                 <span className="sc-of">/ 100</span>
               </div>
-              <div className="sc-art">
-                <Mascot pose={pose} alt={verdictAlt} size="verdict" state={hasData ? (data?.mascotState ?? "idle") : "idle"} chips={hasData} />
+              <div className="sc-art" ref={artRef}>
+                <Mascot pose={pose} alt={verdictAlt} size="verdict" anim={POSE_ANIM[pose]} state={hasData ? (data?.mascotState ?? "idle") : "idle"} />
               </div>
             </div>
-            <div className="gauge sc-gauge" aria-hidden="true">
+            <div className="gauge" aria-hidden="true">
               <i className={tone} style={{ width: hasData ? `${data!.score}%` : "0%" }} />
             </div>
             <h3>{hasData ? data!.verdict : "No verdict yet"}</h3>

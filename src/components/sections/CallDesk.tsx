@@ -1,11 +1,14 @@
 "use client";
-/** Call Desk (template lines 335-378, USER_FLOWS §3). The client sends only mint, direction, confidence, thesis. */
-import { useEffect, useMemo, useState } from "react";
+/** Call Desk (USER_FLOWS §3; v2 UI 2026-11-10, fademan-v2.html lines 2777-2868 + 4122-4158). The client sends only
+ *  mint, direction, confidence, thesis. The ticket is still `buildTicket()` (arrows coloured on render); the "Locked"
+ *  stamp and the confetti fire only after the server accepted the call. */
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot/Mascot";
 import { ALT } from "@/components/mascot/poses";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { useSession } from "@/components/wallet/SessionProvider";
 import { ResultPill } from "@/components/ui/Pill";
+import { popConfetti } from "@/lib/client/confetti";
 import { Reveal, RevealGroup } from "@/components/ui/Reveal";
 import { revealIndex } from "@/lib/motion";
 import { ApiClientError, apiFetch, postJson } from "@/lib/client/api";
@@ -38,6 +41,8 @@ export function CallDesk() {
   const [mascot, setMascot] = useState<MascotState>("idle");
   const [mine, setMine] = useState<PublicCall[] | null>(null);
   const [showMine, setShowMine] = useState(false);
+  const [stampKey, setStampKey] = useState(0);
+  const stampRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     apiFetch<{ tokens: Token[] }>("/api/tokens")
@@ -65,6 +70,15 @@ export function CallDesk() {
       window.clearTimeout(b);
     };
   }, [ticket]);
+
+  // "Locked" stamp: replay the v2 stamp animation each time a call is accepted
+  useEffect(() => {
+    const el = stampRef.current;
+    if (!el || !stampKey) return;
+    el.classList.remove("show");
+    void el.offsetWidth;
+    el.classList.add("show");
+  }, [stampKey]);
 
   // Pre-launch: no $FADE contract configured → the desk is closed for everyone (server answers `desk_closed` too).
   const preLaunch = !getPublicEnv().fadeMint;
@@ -95,6 +109,8 @@ export function CallDesk() {
       setCallsLeft(r.callsLeftToday);
       setToast({ kind: r.excluded ? "warn" : "ok", text: r.message });
       setMascot(r.excluded ? "lose" : "win");
+      setStampKey((k) => k + 1);
+      if (!r.excluded) void popConfetti({ origin: { y: 0.6 }, particleCount: 120 });
       setThesis("");
       setDirection("up");
       setConfidence(CONFIDENCE_DEFAULT);
@@ -113,11 +129,16 @@ export function CallDesk() {
   const noTokens = tokens !== null && tokens.length === 0;
 
   return (
-    <section id="desk">
-      <Reveal className="sec-head" blur>
-        <h2>Call Desk</h2>
-        <p>Fill in a call to see its ticket. Calls lock on submit and settle 24 hours later.</p>
-      </Reveal>
+    <section id="desk" className="wrap sec" aria-labelledby="desk-title">
+      <div className="sec-head">
+        <div className="row">
+          <Reveal className="grid gap-3">
+            <span className="label">Call Desk</span>
+            <h2 id="desk-title">Put your bad take on the record.</h2>
+          </Reveal>
+          <Reveal as="p">Fill in a call to see its ticket. Calls lock on submit and settle 24 hours later.</Reveal>
+        </div>
+      </div>
       <RevealGroup className="desk">
         <div className={`panel ${gated ? "gated" : ""}`} data-reveal-item style={revealIndex(0)}>
           <div className="panel-h">
@@ -127,7 +148,7 @@ export function CallDesk() {
           {gated && (
             <div className="gated-overlay">
               <div>
-                <Mascot pose="waiting" alt="Fademan waiting with an hourglass" size="empty" chips={false} />
+                <Mascot pose="waiting" alt="Fademan waiting with an hourglass" size="empty" anim="rock" live={false} />
                 <p>{gateText}</p>
                 {!preLaunch && <ConnectButton className="btn solid" />}
                 {s.error && <p className="toast err" role="status">{s.error}</p>}
@@ -149,9 +170,9 @@ export function CallDesk() {
             <div className="field">
               <span className="field-label" id="dir-label">Direction · next 24h</span>
               <div className="dir" role="radiogroup" aria-labelledby="dir-label">
-                <input className="dir-up" type="radio" name="dir" id="d-up" value="up" checked={direction === "up"} onChange={() => setDirection("up")} disabled={gated} />
+                <input type="radio" name="dir" id="d-up" value="up" checked={direction === "up"} onChange={() => setDirection("up")} disabled={gated} />
                 <label htmlFor="d-up">▲ UP</label>
-                <input className="dir-down" type="radio" name="dir" id="d-down" value="down" checked={direction === "down"} onChange={() => setDirection("down")} disabled={gated} />
+                <input type="radio" name="dir" id="d-down" value="down" checked={direction === "down"} onChange={() => setDirection("down")} disabled={gated} />
                 <label htmlFor="d-down">▼ DOWN</label>
               </div>
             </div>
@@ -166,7 +187,7 @@ export function CallDesk() {
               <input type="text" id="why" maxLength={THESIS_MAX_LEN} placeholder="Chart looks like a cup. Or a handle." value={thesis} onChange={(e) => setThesis(e.target.value)} disabled={gated} />
             </div>
             <div className="cta">
-              <button className="btn solid" type="submit" disabled={gated || busy || noTokens || callsLeft === 0}>
+              <button className="btn red" type="submit" disabled={gated || busy || noTokens || callsLeft === 0}>
                 {busy ? "Locking…" : "Lock call"}
               </button>
               {s.status === "authed" && (
@@ -186,10 +207,15 @@ export function CallDesk() {
             <span>T+24h settle</span>
           </div>
           <div className="ticket">
-            <pre>{ticket}</pre>
-            <div className="desk-art">
-              <Mascot pose="analyst" alt={ALT.desk} size="desk" state={mascot} chips={false} />
+            <div className="relative">
+              <pre className="paper">
+                <TicketText text={ticket} />
+              </pre>
+              <span className={`stamp ${saved ? "show" : ""}`} ref={stampRef} aria-hidden="true">
+                Locked
+              </span>
             </div>
+            <Mascot pose="analyst" alt={ALT.desk} size="desk" anim="sway" state={mascot} className="desk-art" />
             <p className="dim">{MSG.desk_note}</p>
           </div>
         </div>
@@ -225,5 +251,23 @@ export function CallDesk() {
         </div>
       )}
     </section>
+  );
+}
+
+/** Ticket text with the arrows coloured like v2 (`▲ UP` green, `▼ DOWN` red); the text itself is `buildTicket()`. */
+function TicketText({ text }: { text: string }) {
+  const parts = text.split(/(▲ UP|▼ DOWN)/);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p === "▲ UP" ? (
+          <span key={i} className="up">{p}</span>
+        ) : p === "▼ DOWN" ? (
+          <span key={i} className="down">{p}</span>
+        ) : (
+          <Fragment key={i}>{p}</Fragment>
+        ),
+      )}
+    </>
   );
 }

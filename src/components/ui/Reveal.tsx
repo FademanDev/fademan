@@ -7,7 +7,7 @@
 import { createElement, type CSSProperties, type ReactNode } from "react";
 import { useInView } from "@/hooks/useInView";
 
-type Tag = "div" | "section" | "article" | "ul" | "ol" | "tbody" | "figure" | "footer";
+type Tag = "div" | "section" | "article" | "ul" | "ol" | "tbody" | "figure" | "footer" | "p";
 
 interface BaseProps {
   as?: Tag;
@@ -18,6 +18,7 @@ interface BaseProps {
   once?: boolean;
   rootMargin?: string;
   id?: string;
+  "aria-label"?: string;
 }
 
 interface RevealProps extends BaseProps {
@@ -36,9 +37,9 @@ interface RevealGroupProps extends BaseProps {
   blur?: boolean;
 }
 
-const DEFAULT_MARGIN = "0px 0px -8% 0px";
+const DEFAULT_MARGIN = "0px 0px -12% 0px"; // ≈ v2 ScrollTrigger start "top 88%"
 
-export function Reveal({ as = "div", className, style, children, once = true, rootMargin = DEFAULT_MARGIN, index, delayMs, blur, id }: RevealProps) {
+export function Reveal({ as = "div", className, style, children, once = true, rootMargin = DEFAULT_MARGIN, index, delayMs, blur, id, "aria-label": ariaLabel }: RevealProps) {
   const { ref, inView } = useInView<HTMLElement>(rootMargin, once);
   const vars: Record<string, string | number> = {};
   if (index !== undefined) vars["--i"] = index;
@@ -48,6 +49,7 @@ export function Reveal({ as = "div", className, style, children, once = true, ro
     {
       ref,
       id,
+      "aria-label": ariaLabel,
       className,
       style: { ...vars, ...style } as CSSProperties,
       "data-reveal": "",
@@ -58,7 +60,7 @@ export function Reveal({ as = "div", className, style, children, once = true, ro
   );
 }
 
-export function RevealGroup({ as = "div", className, style, children, once = true, rootMargin = DEFAULT_MARGIN, stagger, variant = "rise", blur, id }: RevealGroupProps) {
+export function RevealGroup({ as = "div", className, style, children, once = true, rootMargin = DEFAULT_MARGIN, stagger, variant = "rise", blur, id, "aria-label": ariaLabel }: RevealGroupProps) {
   const { ref, inView } = useInView<HTMLElement>(rootMargin, once);
   const vars: Record<string, string> = {};
   if (stagger !== undefined) vars["--motion-stagger"] = `${stagger}ms`;
@@ -67,6 +69,7 @@ export function RevealGroup({ as = "div", className, style, children, once = tru
     {
       ref,
       id,
+      "aria-label": ariaLabel,
       className,
       style: { ...vars, ...style } as CSSProperties,
       "data-reveal-group": "",

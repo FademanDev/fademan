@@ -293,3 +293,19 @@ Owner: "tolong kerjakan ini" on `docs/PLAN-AUTO-TOKEN-LIST.md`. Jupiter not buil
 **Results:** `npm run lint` 0 errors (1 pre-existing warning: unused `VoxelParticles` import in `layout.tsx`) · `npx tsc --noEmit` clean · `npm run build` OK (`ƒ /api/cron/refresh-tokens`) · **166 tests pass** (22 new: `tokens-select`, `dexscreener-metas`, batch DexScreener, env).
 
 **Next (owner):** run `0005_auto_token_list.sql` in the SQL Editor → Vercel `TOKEN_LIST_SOURCES=dexscreener,activity` + Redeploy → Actions → cron → Run workflow `refresh-tokens` → check `job_runs` + dropdown (DEPLOY-CHECKLIST §4.2); confirm T5 = combined with Bimo (D7) before launch.
+
+## 2026-11-10 · UI v2 from `fademan-v2.html` (FE only)
+
+Owner: restyle the whole site to `fademan-v2.html` (animations, scroll effects, loading screen, …) **except the footer**; only UI/FE, backend/DB/wallet must keep working. Owner approved `gsap` + `canvas-confetti` (+ `@types/canvas-confetti`); `VoxelParticles` stays, commented out in `layout.tsx`.
+
+**Built:**
+- `src/app/fademan.css`: v2 `<style>` ported to `@theme` tokens (no v2 footer rules) + carried-over states (gated desk, empty/skeleton, wallet menu, Hall row expand, period tabs, footer rules unchanged). `components.css` deleted; `globals.css` tokens `--color-panel-hi`/`--color-wrong-hi`, reveal tokens = v2 values; `motion.css` keeps only reveal + voxel rules; `mascot.css` keeps 3D frame + bubble/placard.
+- New: `ui/Loader.tsx` (terminal login, real progress, FLIP flight with a detached clone, reduced-motion short path), `ui/Fab.tsx`, `ui/OffscreenPause.tsx`, `sections/{StatsBar,Marquee,WhyHold,Trust,CastGrid}.tsx`, `lib/client/{gsap,confetti,intro}.ts`. `motion-boot.ts` adds `html.is-loading` with 4 s / 15 s fail-safes.
+- Rewritten markup (logic unchanged): Nav (+Tape inside `header.site`, countdown chip), Hero (GSAP intro after loader, parallax, stickers, confetti), HowItWorks (slider), CallDesk (paper ticket with coloured arrows, "Locked" stamp + confetti only after a successful POST), Callouts, WrongScore (verdict pop, confetti ≥ 80), HallOfWrong (podium from today's real board, GSAP row stagger), FadeFeed (semicircle gauge), HouseRules/TheDesk/DailyFade. Footer untouched. `ScrollProgress.tsx` removed (no v2 equivalent).
+- Mascot: 2D = plain WebP + v2 `.anim-*` class (rig removed); 3D path unchanged.
+
+**Checked:** headless Chrome via DevTools protocol on `next dev`: loader → flight → hero intro at 1440; all sections at 1440 and 390 (no horizontal overflow); reduced motion (instant terminal, short fade); Connect wallet opens the adapter modal (Phantom, Solflare). Local `/api/*` answer 500 because `.env.local` lacks `SOLANA_PROVIDER` / `NEXT_PUBLIC_SOLANA_CLUSTER`, so data flows (sign-in, lock call, link, newsletter) were **not** exercised end-to-end locally.
+
+**Results:** `npm run lint` 0 errors (1 pre-existing warning: unused `VoxelParticles` import) · `npx tsc --noEmit` clean · `npm run build` OK · 166 tests pass.
+
+**Next (owner):** deploy to staging and click through sign-in → lock call → link/unlink → newsletter with a real wallet; review copy of the new "Why hold" / "Trust" sections (v2 text, numbers from `rules.ts`).

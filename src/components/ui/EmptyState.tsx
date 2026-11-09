@@ -7,7 +7,7 @@ import type { MascotPose } from "@/types/domain";
 export function EmptyState({ pose = "waiting", title, text, action }: { pose?: MascotPose; title: string; text: string; action?: React.ReactNode }) {
   return (
     <div className="empty">
-      <Mascot pose={pose} alt={POSES[pose].alt} size="empty" chips={false} className="empty-art" />
+      <Mascot pose={pose} alt={POSES[pose].alt} size="empty" anim="rock" live={false} className="empty-art" />
       <b>{title}</b>
       <p>{text}</p>
       {action}

@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Gloock, Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import "./components.css";
+// mascot.css first: fademan.css sizes the mascot frames per slot and must win ties
 import "./mascot.css";
+import "./fademan.css";
 import "./motion.css";
 import "./wallet.css";
 import { BRAND_NAME, SITE_DESCRIPTION, THEME_COLOR_FELT } from "@/lib/brand";
