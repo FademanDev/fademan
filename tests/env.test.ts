@@ -39,7 +39,7 @@ const prod = { VERCEL_ENV: "production" };
 describe("validateEnv (Solana)", () => {
   it("accepts the local mock/dry_run setup", () => {
     const env = validateEnv(base);
-    expect(env).toMatchObject({ isProduction: false, solanaProvider: "mock", solanaCluster: "devnet", heliusRpcUrl: null, fadeMint: null, dispenserPrivateKey: null, payoutMode: "dry_run", testRules: false, calloutSources: [] });
+    expect(env).toMatchObject({ isProduction: false, solanaProvider: "mock", solanaCluster: "devnet", heliusRpcUrl: null, fadeMint: null, dispenserPrivateKey: null, payoutMode: "dry_run", testRules: false, calloutSources: [], tokenListSources: [] });
   });
   it("lists every missing variable by NAME only", () => {
     const problems = problemsOf({});
@@ -114,5 +114,18 @@ describe("TEST_RULES", () => {
     expect(problemsOf({ ...base, TEST_RULES: "yes" })).toContain("TEST_RULES must be 1/true or 0/false");
     const devnet = { ...base, ...helius, PAYOUT_MODE: "devnet", NEXT_PUBLIC_FADE_MINT: MINT, SOLANA_DISPENSER_PRIVATE_KEY: SECRET };
     expect(problemsOf({ ...devnet, TEST_RULES: "1" })).toContain("TEST_RULES is only allowed while PAYOUT_MODE=dry_run");
+  });
+});
+
+describe("TOKEN_LIST_SOURCES", () => {
+  it("empty = off; dexscreener/activity on mainnet-beta, deduplicated", () => {
+    expect(validateEnv({ ...base, TOKEN_LIST_SOURCES: " " }).tokenListSources).toEqual([]);
+    const env = validateEnv({ ...base, ...mainnetHelius, ...dex, TOKEN_LIST_SOURCES: "dexscreener, activity,dexscreener" });
+    expect(env.tokenListSources).toEqual(["dexscreener", "activity"]);
+  });
+  it("rejects unknown entries, the unbuilt jupiter source, and devnet", () => {
+    expect(problemsOf({ ...base, ...mainnetHelius, ...dex, TOKEN_LIST_SOURCES: "birdeye" })).toContain("TOKEN_LIST_SOURCES entries must be one of: dexscreener, activity");
+    expect(problemsOf({ ...base, ...mainnetHelius, ...dex, TOKEN_LIST_SOURCES: "jupiter" })).toContain("TOKEN_LIST_SOURCES=jupiter is not built yet (optional in the plan); use dexscreener, activity");
+    expect(problemsOf({ ...base, TOKEN_LIST_SOURCES: "activity" })).toContain("TOKEN_LIST_SOURCES requires NEXT_PUBLIC_SOLANA_CLUSTER=mainnet-beta (DexScreener does not index devnet)");
   });
 });

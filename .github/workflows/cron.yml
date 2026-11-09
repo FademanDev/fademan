@@ -16,6 +16,7 @@ on:
     - cron: "35 0 * * *"    # distribute: 00:35 UTC retry pass
     - cron: "30 0 * * *"    # newsletter: 00:30 UTC
     - cron: "*/15 * * * *"  # import-callouts: linked-wallet buys (Helius) + pump.fun callouts → UP calls (no-op while CALLOUT_SOURCES is empty)
+    - cron: "10 0 * * *"    # refresh-tokens: 00:10 UTC automatic Call Desk token list (no-op while TOKEN_LIST_SOURCES is empty)
   workflow_dispatch:
     inputs:
       job:
@@ -23,7 +24,7 @@ on:
         required: true
         default: settle
         type: choice
-        options: [settle, distribute, newsletter, import-callouts]
+        options: [settle, distribute, newsletter, import-callouts, refresh-tokens]
 
 permissions: {}
 
@@ -50,6 +51,7 @@ jobs:
               "5 0 * * *"|"35 0 * * *") job=distribute ;;
               "30 0 * * *") job=newsletter ;;
               "*/15 * * * *") job=import-callouts ;;
+              "10 0 * * *") job=refresh-tokens ;;
               *) echo "unknown schedule: $SCHEDULE" >&2; exit 1 ;;
             esac
           fi

@@ -114,3 +114,21 @@ export function effectiveRules(testRules: boolean): EffectiveRules {
     testRules: true,
   };
 }
+
+/**
+ * Automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md v0.4, owner decision 2026-11-10: T5 = combined).
+ * Daily cron refresh-tokens writes `token_rules.managed = 'auto'` rows; manual rows and the blocklist are never touched.
+ * Not affected by TEST_RULES. TODO(decision): T5 (Bimo has to confirm the combined list before launch)
+ */
+/** Deepest-pair liquidity (USD) a token needs to enter the automatic list (same as R5). TODO(decision): T5 [USULAN] */
+export const AUTO_TOKEN_MIN_LIQUIDITY_USD = 15_000;
+/** Age of the oldest known pair; anti fresh launch / rug. TODO(decision): T5 [USULAN] */
+export const AUTO_TOKEN_MIN_AGE_HOURS = 24;
+/** Maximum automatic tokens, deepest liquidity first, so the Call Desk dropdown stays readable. TODO(decision): T5 [USULAN] */
+export const AUTO_TOKEN_MAX = 30;
+/** Trending DexScreener metas read per run (the plan's sample used the top 10). [ASUMSI] */
+export const AUTO_TOKEN_META_LIMIT = 10;
+/** FADEMAN activity window: mints called or bought by players in the last N days. [ASUMSI] */
+export const AUTO_TOKEN_ACTIVITY_DAYS = 7;
+/** Mints with no pairCreatedAt in the batch answer get at most this many token-pairs re-checks per run. [ASUMSI] */
+export const AUTO_TOKEN_AGE_RECHECK_MAX = 10;

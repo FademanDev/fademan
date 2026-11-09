@@ -12,8 +12,8 @@ import "server-only";
  * Client-safe NEXT_PUBLIC_* values live in `src/lib/public-env.ts`.
  */
 
-import type { CalloutSourceName, NewsletterProvider, PayoutMode, PriceProvider, SolanaCluster, SolanaProvider } from "@/lib/env-types";
-export type { CalloutSourceName, NewsletterProvider, PayoutMode, PriceProvider, SolanaCluster, SolanaProvider };
+import type { CalloutSourceName, NewsletterProvider, PayoutMode, PriceProvider, SolanaCluster, SolanaProvider, TokenListSourceName } from "@/lib/env-types";
+export type { CalloutSourceName, NewsletterProvider, PayoutMode, PriceProvider, SolanaCluster, SolanaProvider, TokenListSourceName };
 
 export interface Env {
   nodeEnv: "development" | "production" | "test";
@@ -43,6 +43,8 @@ export interface Env {
   pumpfunApiBase: string | null;
   /** Fast test rules (TEST_RULES=1); allowed only while PAYOUT_MODE=dry_run. */
   testRules: boolean;
+  /** Automatic Call Desk token list sources (TOKEN_LIST_SOURCES, comma separated); empty = refresh-tokens is a no-op. */
+  tokenListSources: readonly TokenListSourceName[];
 }
 
 export type RawEnv = Record<string, string | undefined>;
@@ -62,6 +64,7 @@ const SOLANA_CLUSTERS: readonly SolanaCluster[] = ["mainnet-beta", "devnet"];
 const PRICE_PROVIDERS: readonly PriceProvider[] = ["mock", "dexscreener"];
 const NEWSLETTER_PROVIDERS: readonly NewsletterProvider[] = ["noop", "buttondown", "beehiiv", "mailchimp"];
 const CALLOUT_SOURCES: readonly CalloutSourceName[] = ["mock", "helius", "pumpfun"];
+const TOKEN_LIST_SOURCES: readonly TokenListSourceName[] = ["dexscreener", "activity"];
 
 const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 /** 64-byte secret key: base58 (~87-88 chars) or a JSON byte array. Shape only; payout-solana decodes it. */
@@ -165,6 +168,20 @@ export function validateEnv(raw: RawEnv): Env {
   if (calloutSources.includes("pumpfun") && (!pumpfunApiBase || !isUrl(pumpfunApiBase)))
     problems.push("PUMPFUN_API_BASE must be an http(s) URL when CALLOUT_SOURCES includes pumpfun");
 
+  // --- Automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md v0.4). Empty = off. ---
+  const tokenListSources: TokenListSourceName[] = [];
+  const tokenListRaw = str(raw, "TOKEN_LIST_SOURCES");
+  if (tokenListRaw !== null) {
+    for (const part of tokenListRaw.split(",").map((p) => p.trim()).filter(Boolean)) {
+      if (part === "jupiter") problems.push("TOKEN_LIST_SOURCES=jupiter is not built yet (optional in the plan); use dexscreener, activity");
+      else if (!(TOKEN_LIST_SOURCES as readonly string[]).includes(part)) problems.push(`TOKEN_LIST_SOURCES entries must be one of: ${TOKEN_LIST_SOURCES.join(", ")}`);
+      else if (!tokenListSources.includes(part as TokenListSourceName)) tokenListSources.push(part as TokenListSourceName);
+    }
+  }
+  // Market data for every source comes from DexScreener, which does not index devnet.
+  if (tokenListSources.length > 0 && solanaCluster !== null && solanaCluster !== "mainnet-beta")
+    problems.push("TOKEN_LIST_SOURCES requires NEXT_PUBLIC_SOLANA_CLUSTER=mainnet-beta (DexScreener does not index devnet)");
+
   // --- Fast test rules (owner decision 2026-11-09): only while nothing is paid out. ---
   const testRulesRaw = str(raw, "TEST_RULES");
   const testRules = testRulesRaw === "1" || testRulesRaw === "true";
@@ -208,6 +225,7 @@ export function validateEnv(raw: RawEnv): Env {
     calloutSources,
     pumpfunApiBase: calloutSources.includes("pumpfun") ? pumpfunApiBase : null,
     testRules,
+    tokenListSources,
   };
 }
 

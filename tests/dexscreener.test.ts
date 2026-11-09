@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEXSCREENER_BASE, createDexScreenerAdapter, parseDexScreenerPairs } from "@/lib/price/dexscreener";
+import { readFileSync } from "node:fs";
+import {
+  DEXSCREENER_BASE,
+  DEXSCREENER_TOKENS_BATCH,
+  createDexScreenerAdapter,
+  fetchDexScreenerMarkets,
+  fetchDexScreenerTokenPairs,
+  parseDexScreenerPairs,
+  summarizeDexScreenerPairs,
+} from "@/lib/price/dexscreener";
 import { getMarketCached, setPriceAdapterForTest } from "@/lib/price";
 import { addr } from "./helpers/solana";
 
@@ -65,5 +74,52 @@ describe("getMarketCached", () => {
     await getMarketCached(` ${TOKEN} `, 1001);
     expect(getMarket).toHaveBeenCalledTimes(1);
     expect(getMarket).toHaveBeenCalledWith(TOKEN);
+  });
+});
+
+describe("summarizeDexScreenerPairs (automatic token list)", () => {
+  const p = (base: string, liq: number | undefined, created: unknown, symbol?: string) => ({ chainId: "solana", baseToken: { address: base, symbol }, liquidity: liq === undefined ? undefined : { usd: liq }, pairCreatedAt: created });
+  it("deepest liquidity + its symbol, oldest valid pairCreatedAt, only requested base mints (exact case)", () => {
+    const out = summarizeDexScreenerPairs([p(TOKEN, 20_000, 2_000, "A"), p(TOKEN, 90_000, 5_000, "B"), p(TOKEN, 1, "x"), p(OTHER, 1, 1, "O"), p(TOKEN.toLowerCase(), 1e9, 1, "L")], [TOKEN]);
+    expect([...out.keys()]).toEqual([TOKEN]);
+    expect(out.get(TOKEN)).toEqual({ liqUsd: 90_000, symbol: "B", pairCreatedAt: 2_000 });
+  });
+  it("missing pairCreatedAt → null; non-array → throws", () => {
+    expect(summarizeDexScreenerPairs([p(TOKEN, 5, undefined, " S ")], [TOKEN]).get(TOKEN)).toEqual({ liqUsd: 5, symbol: "S", pairCreatedAt: null });
+    expect(() => summarizeDexScreenerPairs({ pairs: [] }, [TOKEN])).toThrow(/array expected/);
+  });
+  it("reads the saved public /tokens/v1 response", () => {
+    const body = JSON.parse(readFileSync(new URL("./fixtures/dexscreener/tokens-batch.json", import.meta.url), "utf8")) as { baseToken: { address: string } }[];
+    const mints = body.map((x) => x.baseToken.address);
+    const out = summarizeDexScreenerPairs(body, mints);
+    expect(out.size).toBe(new Set(mints).size);
+    for (const m of out.values()) {
+      expect(m.liqUsd).toBeGreaterThan(0);
+      expect(m.pairCreatedAt).toBeGreaterThan(1_600_000_000_000);
+    }
+  });
+});
+
+describe("fetchDexScreenerMarkets", () => {
+  it("batches 30 unique mints per /tokens/v1/solana request", async () => {
+    const mints = Array.from({ length: 65 }, (_, i) => addr(100 + i));
+    const urls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      urls.push(String(url));
+      const asked = String(url).split("/tokens/v1/solana/")[1].split(",");
+      return new Response(JSON.stringify(asked.map((m) => ({ baseToken: { address: m, symbol: "X" }, liquidity: { usd: 1 }, pairCreatedAt: 1 }))), { status: 200 });
+    });
+    const out = await fetchDexScreenerMarkets([...mints, mints[0]], fetchImpl as unknown as typeof fetch);
+    expect(DEXSCREENER_TOKENS_BATCH).toBe(30);
+    expect(urls).toHaveLength(3);
+    expect(urls[0].startsWith(`${DEXSCREENER_BASE}/tokens/v1/solana/`)).toBe(true);
+    expect(out.size).toBe(65);
+    expect(await fetchDexScreenerMarkets([], fetchImpl as unknown as typeof fetch)).toEqual(new Map());
+  });
+  it("HTTP error throws; token-pairs re-check 404 → null", async () => {
+    await expect(fetchDexScreenerMarkets([TOKEN], (async () => new Response("", { status: 429 })) as unknown as typeof fetch)).rejects.toThrow(/HTTP 429/);
+    expect(await fetchDexScreenerTokenPairs(TOKEN, (async () => new Response("", { status: 404 })) as unknown as typeof fetch)).toBeNull();
+    const ok = (async () => new Response(JSON.stringify([{ baseToken: { address: TOKEN }, liquidity: { usd: 7 }, pairCreatedAt: 9 }]), { status: 200 })) as unknown as typeof fetch;
+    expect(await fetchDexScreenerTokenPairs(TOKEN, ok)).toEqual({ liqUsd: 7, symbol: null, pairCreatedAt: 9 });
   });
 });

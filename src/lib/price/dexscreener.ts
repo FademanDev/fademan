@@ -21,6 +21,7 @@ interface PairLike {
   liquidity?: { usd?: unknown };
   marketCap?: unknown;
   fdv?: unknown;
+  pairCreatedAt?: unknown;
 }
 
 /**
@@ -62,4 +63,78 @@ export function createDexScreenerAdapter(cluster: SolanaCluster, fetchImpl: type
       return parseDexScreenerPairs(await res.json(), token);
     },
   };
+}
+
+/** What the automatic token list needs per mint (docs/PLAN-AUTO-TOKEN-LIST.md §2 step 2). */
+export interface TokenMarketSummary {
+  /** Liquidity (USD) of the deepest pair where the mint is the base token. */
+  liqUsd: number;
+  /** Symbol from the deepest pair, trimmed; null when missing. */
+  symbol: string | null;
+  /** Oldest valid pairCreatedAt (ms) across those pairs; null when no pair reports one. */
+  pairCreatedAt: number | null;
+}
+
+/** Max mints per /tokens/v1 request (DexScreener API reference). */
+export const DEXSCREENER_TOKENS_BATCH = 30;
+
+/**
+ * Pure. Body of /tokens/v1/{chain}/{m1,…} or /token-pairs/v1/{chain}/{mint}: an array of pairs. Keeps pairs whose
+ * baseToken is one of `mints` (exact match, base58 is case-sensitive). Non-array body → throws (never an empty list).
+ */
+export function summarizeDexScreenerPairs(body: unknown, mints: Iterable<string>): Map<string, TokenMarketSummary> {
+  if (!Array.isArray(body)) throw new Error("dexscreener: unexpected body (array expected)");
+  const want = new Set([...mints].map((m) => m.trim()));
+  const out = new Map<string, TokenMarketSummary>();
+  for (const p of body as PairLike[]) {
+    if (!p || typeof p !== "object") continue;
+    const base = typeof p.baseToken?.address === "string" ? p.baseToken.address.trim() : null;
+    if (base === null || !want.has(base)) continue;
+    const liq = num(p.liquidity?.usd) ?? 0;
+    const symbol = typeof p.baseToken?.symbol === "string" && p.baseToken.symbol.trim() ? p.baseToken.symbol.trim() : null;
+    const createdRaw = num(p.pairCreatedAt);
+    const created = createdRaw !== null && createdRaw > 0 ? createdRaw : null;
+    const prev = out.get(base);
+    if (!prev) {
+      out.set(base, { liqUsd: liq, symbol, pairCreatedAt: created });
+      continue;
+    }
+    const deeper = liq > prev.liqUsd;
+    out.set(base, {
+      liqUsd: deeper ? liq : prev.liqUsd,
+      symbol: deeper ? (symbol ?? prev.symbol) : (prev.symbol ?? symbol),
+      pairCreatedAt: created === null ? prev.pairCreatedAt : prev.pairCreatedAt === null ? created : Math.min(prev.pairCreatedAt, created),
+    });
+  }
+  return out;
+}
+
+async function getPairsBody(url: string, fetchImpl: typeof fetch): Promise<unknown> {
+  const res = await fetchImpl(url, { headers: { accept: "application/json" }, cache: "no-store" });
+  if (!res.ok) throw new Error(`dexscreener: HTTP ${res.status}`);
+  return res.json();
+}
+
+/**
+ * Mainnet market summaries for many mints: /tokens/v1/solana in batches of 30, no API key. Mints DexScreener does not
+ * know are simply absent from the map. Any HTTP error throws (the caller fails the whole run, nothing is written).
+ */
+export async function fetchDexScreenerMarkets(mints: readonly string[], fetchImpl: typeof fetch = fetch): Promise<Map<string, TokenMarketSummary>> {
+  const unique = [...new Set(mints.map((m) => m.trim()).filter(Boolean))];
+  const out = new Map<string, TokenMarketSummary>();
+  for (let i = 0; i < unique.length; i += DEXSCREENER_TOKENS_BATCH) {
+    const chunk = unique.slice(i, i + DEXSCREENER_TOKENS_BATCH);
+    const body = await getPairsBody(`${DEXSCREENER_BASE}/tokens/v1/solana/${chunk.map(encodeURIComponent).join(",")}`, fetchImpl);
+    for (const [mint, summary] of summarizeDexScreenerPairs(body, chunk)) out.set(mint, summary);
+  }
+  return out;
+}
+
+/** Every pair of one mint (/token-pairs/v1/solana/{mint}); used to re-check a missing pairCreatedAt. 404 → null. */
+export async function fetchDexScreenerTokenPairs(mint: string, fetchImpl: typeof fetch = fetch): Promise<TokenMarketSummary | null> {
+  const want = mint.trim();
+  const res = await fetchImpl(`${DEXSCREENER_BASE}/token-pairs/v1/solana/${encodeURIComponent(want)}`, { headers: { accept: "application/json" }, cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`dexscreener: HTTP ${res.status}`);
+  return summarizeDexScreenerPairs(await res.json(), [want]).get(want) ?? null;
 }

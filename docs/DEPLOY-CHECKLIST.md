@@ -186,7 +186,7 @@ Decided by Bimo/owner on 2026-11-09. Code: branch `solana-migration` (owner comm
 
 ### 4.1 What the owner prepares (never in the repo)
 
-1. **New Supabase project.** SQL Editor, in order: `0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`, then `0004_solana_v2.sql` (PREFLIGHT and VERIFY queries in its header). Copy URL, anon key, service role key.
+1. **New Supabase project.** SQL Editor, in order: `0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`, then `0004_solana_v2.sql` (PREFLIGHT and VERIFY queries in its header), then `0005_auto_token_list.sql` (2026-11-10, automatic Call Desk token list; additive, existing rows become `managed = 'manual'`). Copy URL, anon key, service role key.
 2. **Helius** account: one mainnet RPC URL (and a devnet one for payout tests). The URL embeds the key → secret.
 3. **Stand-in token for staging:** any cheap SPL token you hold at least 10,000 of (e.g. a pump.fun coin). Its mint goes into `NEXT_PUBLIC_FADE_MINT` until the real $FADE CA exists. The CA box will show it, so keep the domain unannounced while it is set.
 4. **Devnet dispenser keypair** (only for the payout test, §4.4); never reuse it on mainnet.
@@ -206,13 +206,21 @@ PAYOUT_MODE=dry_run
 PRICE_PROVIDER=dexscreener
 CALLOUT_SOURCES=helius
 TEST_RULES=1
+TOKEN_LIST_SOURCES=dexscreener,activity   (2026-11-10; empty = the token list stays manual)
 CRON_SECRET, SESSION_SECRET   (new values; update the GitHub secret FADEMAN_CRON_SECRET)
 NEWSLETTER_PROVIDER=noop
 ```
 
-GitHub: `FADEMAN_APP_URL` must point at the same domain. Crons keep their schedule (settle 5 min, import 15 min, distribute 00:05/00:35, newsletter 00:30).
+GitHub: `FADEMAN_APP_URL` must point at the same domain. Crons keep their schedule (settle 5 min, import 15 min, distribute 00:05/00:35, newsletter 00:30, refresh-tokens 00:10).
 
 **Seed `token_rules`** for the Call Desk (desk calls only; imported buys do not need the allowlist): `insert into public.token_rules (mint, symbol, allowed) values ('<mint>', 'SYMB', true);` for a few liquid Solana tokens (DexScreener pair ≥ $1K liquidity under TEST_RULES).
+
+**Or the automatic list (2026-11-10, `docs/PLAN-AUTO-TOKEN-LIST.md`; T5 = combined still needs Bimo's OK):** after `0005_auto_token_list.sql` and `TOKEN_LIST_SOURCES` + Redeploy, Actions → cron → Run workflow → `refresh-tokens`. Check:
+- `select job, ok, processed, error, meta from public.job_runs where job = 'refresh-tokens' order by id desc limit 1;` → `ok = true`, `meta.allowed` ≈ 30.
+- `select managed, allowed, count(*) from public.token_rules group by 1, 2;` → `auto` rows; the Call Desk dropdown lists them.
+- Daily review: `select mint, symbol, liq_usd, pair_created_at from public.token_rules where managed = 'auto' and allowed order by liq_usd desc;`
+- Block a token: `update public.token_rules set blocked = true, block_reason = '<why>' where mint = '<mint>';` → run `refresh-tokens` again → it does not come back. Pin a token: `set managed = 'manual'` (the cron never touches it again).
+- A failed run (`ok = false`) changes nothing: yesterday's list stays.
 
 **Verify (TEST_RULES: calls settle after 1h, 2 calls enter Today):**
 1. `/api/auth/session` → `{"address":null}`; `/api/stats` → `payoutMode: "dry_run"`, `testRules: true`. The Hall of Wrong shows `TEST RULES` and `DRY RUN`.
@@ -226,7 +234,7 @@ GitHub: `FADEMAN_APP_URL` must point at the same domain. Crons keep their schedu
 
 - [ ] **Remove `TEST_RULES`** (the `TEST RULES` label must disappear).
 - [ ] Set `NEXT_PUBLIC_FADE_MINT` to the **real $FADE** mint.
-- [ ] Purge staging rows (FK order): `delete from public.daily_results; delete from public.calls; delete from public.auth_nonces; delete from public.rate_limits; delete from public.job_runs; delete from public.wallets; delete from public.token_rules;` then seed the real `token_rules`.
+- [ ] Purge staging rows (FK order): `delete from public.daily_results; delete from public.calls; delete from public.auth_nonces; delete from public.rate_limits; delete from public.job_runs; delete from public.wallets; delete from public.token_rules;` then seed the real `token_rules` (manual rows and/or Run workflow `refresh-tokens`; re-add the blocklist).
 - [ ] Redeploy and re-run §4.2 checks 1-2.
 
 ### 4.4 Payout test on devnet (before any mainnet transfer)

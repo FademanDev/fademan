@@ -18,6 +18,14 @@ export interface TokenRuleRow {
   blocked: boolean;
   block_reason: string | null;
   updated_at: string;
+  /** 0005: 'manual' (team, SQL Editor) or 'auto' (cron refresh-tokens). The cron never touches manual rows. */
+  managed: "manual" | "auto";
+  /** 0005: deepest-pair liquidity (USD) at the last automatic check; null for manual rows. */
+  liq_usd: number | string | null;
+  /** 0005: oldest known pair creation time at the last automatic check. */
+  pair_created_at: string | null;
+  /** 0005: last time refresh-tokens evaluated this row. */
+  checked_at: string | null;
 }
 
 export interface CallRow {

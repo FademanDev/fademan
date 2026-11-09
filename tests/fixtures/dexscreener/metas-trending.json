@@ -1,0 +1,302 @@
+[
+ {
+  "description": "pspspspspsp",
+  "icon": {
+   "type": "emoji",
+   "value": "🐈"
+  },
+  "name": "Cat",
+  "slug": "cat",
+  "marketCap": 428153041,
+  "liquidity": 40936397.26,
+  "volume": 15333614.84,
+  "tokenCount": 102,
+  "marketCapChange": {
+   "m5": 0.015018987215320766,
+   "h1": -0.35953497076407104,
+   "h6": -155.84499637763332,
+   "h24": -2.8159604710683106
+  },
+  "marketCapDelta": {
+   "m5": 64304.25048979708,
+   "h1": -1539359.910784831,
+   "h6": -667255091.2371769,
+   "h24": -12056620.390236897
+  }
+ },
+ {
+  "description": "Furry friends and funny memes",
+  "icon": {
+   "type": "emoji",
+   "value": "🐶"
+  },
+  "name": "Dog",
+  "slug": "dog",
+  "marketCap": 824926013,
+  "liquidity": 52554347.91,
+  "volume": 11098343.04,
+  "tokenCount": 64,
+  "marketCapChange": {
+   "m5": -0.012099442222001142,
+   "h1": 0.29421687718943024,
+   "h6": 0.3379923525370194,
+   "h24": -0.22243472421021648
+  },
+  "marketCapDelta": {
+   "m5": -99811.44631719262,
+   "h1": 2427071.5545718735,
+   "h6": 2788186.8380285385,
+   "h24": -1834921.9019548846
+  }
+ },
+ {
+  "description": "Artificial intelligence and agents",
+  "icon": {
+   "type": "emoji",
+   "value": "🤖"
+  },
+  "name": "AI",
+  "slug": "ai",
+  "marketCap": 1487067459,
+  "liquidity": 48838530.75,
+  "volume": 16337289.15,
+  "tokenCount": 61,
+  "marketCapChange": {
+   "m5": 0.002585348722078382,
+   "h1": 0.3460162052460275,
+   "h6": 1.0921387304444143,
+   "h24": -1.318458593601427
+  },
+  "marketCapDelta": {
+   "m5": 38445.879547699966,
+   "h1": 5145494.3910803255,
+   "h6": 16240839.667574612,
+   "h24": -19606368.705835875
+  }
+ },
+ {
+  "description": "救命，我不会说中文!",
+  "icon": {
+   "type": "emoji",
+   "value": "🇨🇳"
+  },
+  "name": "Chinese",
+  "slug": "chinese",
+  "marketCap": 620671067,
+  "liquidity": 18227751.68,
+  "volume": 23664580.6,
+  "tokenCount": 49,
+  "marketCapChange": {
+   "m5": 0.002312828307479151,
+   "h1": -0.120118667733701,
+   "h6": 0.08326377613297271,
+   "h24": 0.6490162440683662
+  },
+  "marketCapDelta": {
+   "m5": 14355.056133908884,
+   "h1": -745541.8166889467,
+   "h6": 516794.16774901305,
+   "h24": 4028256.0470624524
+  }
+ },
+ {
+  "description": "Chaos, degeneracy and commitment",
+  "icon": {
+   "type": "emoji",
+   "value": "😈"
+  },
+  "name": "Degen",
+  "slug": "degen",
+  "marketCap": 317626697,
+  "liquidity": 17769399.27,
+  "volume": 8958235.34,
+  "tokenCount": 25,
+  "marketCapChange": {
+   "m5": -0.09945661098558463,
+   "h1": 0.6398979408663545,
+   "h6": 0.031266149156831506,
+   "h24": 2.9783292441675346
+  },
+  "marketCapDelta": {
+   "m5": -315900.7484216516,
+   "h1": 2032486.6937448152,
+   "h6": 99309.63684593726,
+   "h24": 9459968.804034406
+  }
+ },
+ {
+  "description": "Not financial advice",
+  "icon": {
+   "type": "emoji",
+   "value": "📈"
+  },
+  "name": "Stonks",
+  "slug": "stonks",
+  "marketCap": 409910656,
+  "liquidity": 18158472.54,
+  "volume": 11829550.18,
+  "tokenCount": 13,
+  "marketCapChange": {
+   "m5": -0.0465666442255981,
+   "h1": 1.2793526718754376,
+   "h6": 2.2499506187792413,
+   "h24": 0.8791131275698167
+  },
+  "marketCapDelta": {
+   "m5": -190881.63682233528,
+   "h1": 5244202.929838133,
+   "h6": 9222787.341114048,
+   "h24": 3603578.388203553
+  }
+ },
+ {
+  "description": "The internet-native payment protocol",
+  "icon": {
+   "type": "emoji",
+   "value": "💸"
+  },
+  "name": "x402",
+  "slug": "x402",
+  "marketCap": 151227451,
+  "liquidity": 4513713.45,
+  "volume": 3697486.59,
+  "tokenCount": 14,
+  "marketCapChange": {
+   "m5": -0.19598978371194326,
+   "h1": -0.067420792238023,
+   "h6": -2.081192228268452,
+   "h24": -9.634396612085846
+  },
+  "marketCapDelta": {
+   "m5": -296390.35412798496,
+   "h1": -101958.74554556802,
+   "h6": -3147333.9572204812,
+   "h24": -14569852.41568778
+  }
+ },
+ {
+  "description": "How do you do, fellow kids?",
+  "icon": {
+   "type": "emoji",
+   "value": "🤙"
+  },
+  "name": "Slang",
+  "slug": "slang",
+  "marketCap": 40188233,
+  "liquidity": 5655520.19,
+  "volume": 469017.03,
+  "tokenCount": 11,
+  "marketCapChange": {
+   "m5": -0.08178566095853261,
+   "h1": -0.17383216307810556,
+   "h6": -0.9670809044708712,
+   "h24": -1.1674991429630015
+  },
+  "marketCapDelta": {
+   "m5": -32868.21198660512,
+   "h1": -69860.07472676905,
+   "h6": -388652.72718726116,
+   "h24": -469197.2758469741
+  }
+ },
+ {
+  "description": "Established memes, enduring communities",
+  "icon": {
+   "type": "emoji",
+   "value": "🏆"
+  },
+  "name": "Meme Hall of Fame",
+  "slug": "meme-hall-of-fame",
+  "marketCap": 3958484803,
+  "liquidity": 153252689.79,
+  "volume": 24583697.66,
+  "tokenCount": 58,
+  "marketCapChange": {
+   "m5": -0.02651512544372238,
+   "h1": -0.8779078622161954,
+   "h6": 0.2034862252420301,
+   "h24": 0.7460877711182131
+  },
+  "marketCapDelta": {
+   "m5": -1049597.2111861366,
+   "h1": -34751849.31017027,
+   "h6": 8054971.302404112,
+   "h24": 29533771.03675589
+  }
+ },
+ {
+  "description": "Temu version, MS Paint edition",
+  "icon": {
+   "type": "emoji",
+   "value": "🎨"
+  },
+  "name": "Knockoff Legends",
+  "slug": "knockoff-legends",
+  "marketCap": 2264947,
+  "liquidity": 988489.95,
+  "volume": 45487.51,
+  "tokenCount": 20,
+  "marketCapChange": {
+   "m5": -0.4650744918925215,
+   "h1": 1.011523493736778,
+   "h6": 1.534232973030661,
+   "h24": -1.4728111757166453
+  },
+  "marketCapDelta": {
+   "m5": -10533.690751884908,
+   "h1": 22910.47102568634,
+   "h6": 34749.56369566877,
+   "h24": -33358.392540058885
+  }
+ },
+ {
+  "description": "Historians will struggle with this",
+  "icon": {
+   "type": "emoji",
+   "value": "🧠"
+  },
+  "name": "Brainrot",
+  "slug": "brainrot",
+  "marketCap": 3973946,
+  "liquidity": 791139.7,
+  "volume": 260289.44,
+  "tokenCount": 16,
+  "marketCapChange": {
+   "m5": -0.17096189770786518,
+   "h1": -0.14274787324144964,
+   "h6": 7.17101930033811,
+   "h24": 1.6498709516496406
+  },
+  "marketCapDelta": {
+   "m5": -6793.9334954858,
+   "h1": -5672.723398763658,
+   "h6": 284972.4346450143,
+   "h24": 65564.98068824282
+  }
+ },
+ {
+  "description": "Famous both online and on-chain",
+  "icon": {
+   "type": "emoji",
+   "value": "🐾"
+  },
+  "name": "Internet Animals",
+  "slug": "internet-animals",
+  "marketCap": 68737729,
+  "liquidity": 5935322.21,
+  "volume": 423862.35,
+  "tokenCount": 23,
+  "marketCapChange": {
+   "m5": -0.09907008724441313,
+   "h1": 0.10409970403492236,
+   "h6": 0.18860739684200128,
+   "h24": -0.31123103141740277
+  },
+  "marketCapDelta": {
+   "m5": -68098.52809012827,
+   "h1": 71555.77244932699,
+   "h6": 129644.4413152094,
+   "h24": -213933.14293959917
+  }
+ }
+]

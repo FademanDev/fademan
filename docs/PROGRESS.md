@@ -261,3 +261,35 @@ Done (ported, not reverted, so every post-4A feature stays):
 - Docs: CLAUDE.md v0.4, Solana notes on PRD/ARCHITECTURE/USER_FLOWS/DESIGN_SYSTEM, PRD F6, ARCHITECTURE §6.5 + ADR-19/20, USER_FLOWS §7/§14, DESIGN_SYSTEM copy rule 8, DEPLOY-CHECKLIST §4, `.env.example`.
 
 Next (owner): new Supabase + migrations, Helius key, Vercel env (§4.2), commit/merge; then staging checks with a stand-in mint and `TEST_RULES=1`; devnet payout test (§4.4) before any mainnet transfer.
+
+## 2026-11-10 · Phantom sign-in blocked → SIWS-compliant message
+
+Live `thefademan.lol` (Solana build merged and deployed by the owner): after env fixes, Sign in made Phantom answer "The app's signature request cannot be shown due to invalid formatting" without opening. Cause: Phantom treats "… wants you to sign in with your Solana account" as Sign-In With Solana and hard-blocks non-compliant text (our first line was "FADEMAN", no `Version`, `Cluster:` instead of `Chain ID:`, `Issued at`, two-line link statement). Fix: `src/lib/auth/message.ts` now produces the exact SIWS layout (domain from NEXT_PUBLIC_APP_URL, `Version: 1`, `Chain ID: mainnet|devnet`, `Issued At`, one-line statements); tests compare it byte-for-byte with `createSignInMessageText` and parse it with `parseSignInMessageText` from `@solana/wallet-standard-util` (installed transitively by the wallet adapter, used in tests only). Callouts preview updated; copy exception recorded in CLAUDE.md and DESIGN_SYSTEM (rule 9). Needs owner push + Redeploy; then retest Phantom, Solflare, Backpack.
+
+## 2026-11-10 · Plan: automatic Call Desk token list (T5)
+
+Owner signed in successfully on `thefademan.lol` (SIWS fix live); live check: `payoutMode: dry_run`, `testRules: true`, `/api/tokens` empty (token_rules not seeded yet). Owner asked to try an automatic allowlist; wrote `docs/PLAN-AUTO-TOKEN-LIST.md` (draft, not executed): daily cron `refresh-tokens` (00:10 UTC) → candidates from Jupiter Tokens API v2 `toporganicscore/24h` (API key; free tier unverified = Phase 0) + FADEMAN activity → DexScreener batch filter (liq ≥ $15K, pair age ≥ 24h, organic ≥ medium, max 30) → `token_rules.managed='auto'`; manual rows and the blocklist are never touched. Decisions D1-D7 open; T5 still needs Bimo's confirmation. Until then the brief's manual SQL allowlist stays.
+Revision v0.2 (same day): primary candidate source switched to DexScreener `/metas/trending/v1` + `/metas/meta/v1/{slug}` (checked live: 18 trending metas, 50 cross-chain pairs per meta, ~28 on Solana, free, no key); Jupiter becomes optional.
+Revision v0.3 (owner): primary candidate source = Jupiter (organic score); if Jupiter is paid/unavailable, DexScreener trending metas take the primary slot; FADEMAN activity stays supplementary.
+Revision v0.4 (owner agreed): primary candidates = DexScreener trending metas filtered to pump.fun-origin tokens (mint ends with `pump` or dexId pumpfun/pumpswap). Live sample: 140 Solana tokens in the top 10 metas → 81 pump.fun-origin → 46 with liquidity ≥ $15K. Jupiter optional (its list mixes stablecoins, tokenized stocks, LSTs, wrapped assets). Another Claude session was executing v0.3 (Jupiter-first): the owner must tell it.
+
+## 2026-11-10 · Automatic Call Desk token list executed (plan v0.4 → v0.5)
+
+Owner: "tolong kerjakan ini" on `docs/PLAN-AUTO-TOKEN-LIST.md`. Jupiter not built (optional in v0.4); `TOKEN_LIST_SOURCES=jupiter` is refused by env validation.
+
+**Phase 0** (no owner steps): Node `fetch` with only `accept: application/json` gets 200 from `/metas/trending/v1` and `/metas/meta/v1/{slug}` (no impersonation needed). Fixtures saved (trimmed: `info`/`txns`/`volume` dropped) in `tests/fixtures/dexscreener/` (`metas-trending`, `meta-x402`, `meta-cat`, `tokens-batch`). Live count: top 10 metas → 80 unique pump.fun-origin Solana tokens → 48 with liquidity ≥ $15K and pair ≥ 24h → top 30 (Fartcoin, arc, GOAT, ACT, VINE, …); `/tokens/v1` returned `pairCreatedAt` for all 80.
+
+**Built:**
+- Migration `0005_auto_token_list.sql` (additive): `token_rules.managed` (`manual`|`auto`, default `manual`), `liq_usd`, `pair_created_at`, `checked_at`. **Not applied; Docker unavailable → not tested locally.** Owner runs PREFLIGHT/VERIFY in the SQL Editor.
+- `rules.ts`: `AUTO_TOKEN_MIN_LIQUIDITY_USD` 15_000, `AUTO_TOKEN_MIN_AGE_HOURS` 24, `AUTO_TOKEN_MAX` 30 (`TODO(decision): T5`), `AUTO_TOKEN_META_LIMIT` 10, `AUTO_TOKEN_ACTIVITY_DAYS` 7, `AUTO_TOKEN_AGE_RECHECK_MAX` 10 ([ASUMSI]). Not affected by `TEST_RULES`.
+- Env `TOKEN_LIST_SOURCES` (`dexscreener`, `activity`; empty = off; any source requires `mainnet-beta`).
+- `price/dexscreener.ts`: pure `summarizeDexScreenerPairs` (deepest liquidity + symbol, oldest `pairCreatedAt`, exact base58), `fetchDexScreenerMarkets` (30 mints per `/tokens/v1`), `fetchDexScreenerTokenPairs` (age re-check).
+- `src/lib/tokens/`: `dexscreener-metas.ts` (`isPumpfunOrigin`, `parseTrendingMetas`, `parseMetaPairs`, fetch), `activity.ts`, `select.ts` (pure `selectAutoTokens` + `planTokenWrites`), `refresh.ts` (any source/market failure throws before the first write → yesterday's list stays; guarded writes: upsert `ignoreDuplicates`, updates filtered `managed='auto'` / `blocked=false`). An `auto` row that gets blocked is also switched to `allowed=false`.
+- Route `/api/cron/refresh-tokens` (`requireCron` first, `job_runs`), `cron.yml` `10 0 * * *` + manual option.
+- `QUOTE_MINTS` reused from `callouts/buys.ts`; `/api/tokens` and the UI unchanged (still ordered by symbol).
+
+**Docs:** ARCHITECTURE (§2 tree, §4.3, §4.11, §5.2, new §6.8, §7, §9, §15), PRD (R4, T5), USER_FLOWS §11, DEPLOY-CHECKLIST §4.1-4.3, CLAUDE.md, plan v0.5, `.env.example`.
+
+**Results:** `npm run lint` 0 errors (1 pre-existing warning: unused `VoxelParticles` import in `layout.tsx`) · `npx tsc --noEmit` clean · `npm run build` OK (`ƒ /api/cron/refresh-tokens`) · **166 tests pass** (22 new: `tokens-select`, `dexscreener-metas`, batch DexScreener, env).
+
+**Next (owner):** run `0005_auto_token_list.sql` in the SQL Editor → Vercel `TOKEN_LIST_SOURCES=dexscreener,activity` + Redeploy → Actions → cron → Run workflow `refresh-tokens` → check `job_runs` + dropdown (DEPLOY-CHECKLIST §4.2); confirm T5 = combined with Bimo (D7) before launch.

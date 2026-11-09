@@ -1,0 +1,494 @@
+{
+ "description": "The internet-native payment protocol",
+ "name": "x402",
+ "slug": "x402",
+ "marketCap": 151421397,
+ "liquidity": 4724348.77,
+ "volume": 3740351.33,
+ "tokenCount": 18,
+ "marketCapChange": {
+  "m5": -0.27020922179504697,
+  "h1": -0.14161517917065589,
+  "h6": -2.1512713386453535,
+  "h24": -9.706088684735144
+ },
+ "marketCapDelta": {
+  "m5": -409154.57846488856,
+  "h1": -214435.68266426015,
+  "h6": -3257485.114237395,
+  "h24": -14697095.080484882
+ },
+ "pairs": [
+  {
+   "chainId": "robinhood",
+   "dexId": "uniswap",
+   "pairAddress": "0xff7b3bd2db34d9ed8160e6dedf1d448777abaa1fa6fc8a31144930a1a656fd92",
+   "labels": [
+    "v4"
+   ],
+   "baseToken": {
+    "address": "0xeDBf91223639800BCd5756815CAf908Df3b890bE",
+    "name": "Priors Agents",
+    "symbol": "PRIORS"
+   },
+   "quoteToken": {
+    "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+    "name": "Global Dollar",
+    "symbol": "USDG"
+   },
+   "priceNative": "0.009902",
+   "priceUsd": "0.009902",
+   "liquidity": {
+    "usd": 1081049.45,
+    "base": 96252277,
+    "quote": 127907
+   },
+   "fdv": 9902535,
+   "marketCap": 9902535,
+   "pairCreatedAt": 1789845669000
+  },
+  {
+   "chainId": "bsc",
+   "dexId": "pancakeswap",
+   "pairAddress": "0x8Bafe0bdD3eB9ae0539f5B32e771C1a72A189b7f",
+   "labels": [
+    "v3"
+   ],
+   "baseToken": {
+    "address": "0xc07e1300dc138601FA6B0b59f8D0FA477e690589",
+    "name": "Quack AI Token",
+    "symbol": "Q"
+   },
+   "quoteToken": {
+    "address": "0x55d398326f99059fF775485246999027B3197955",
+    "name": "Tether USD",
+    "symbol": "USDT"
+   },
+   "priceNative": "0.02532",
+   "priceUsd": "0.02532",
+   "liquidity": {
+    "usd": 1042391.49,
+    "base": 15239835,
+    "quote": 656381
+   },
+   "fdv": 126637879,
+   "marketCap": 125371550,
+   "pairCreatedAt": 1756627647000
+  },
+  {
+   "chainId": "base",
+   "dexId": "uniswap",
+   "pairAddress": "0x98c8f03094a9e65ccedc14c40130e4a5dd0ce14fb12ea58cbeac11f662b458b9",
+   "labels": [
+    "v4"
+   ],
+   "baseToken": {
+    "address": "0xd85c31854c2B0Fb40aaA9E2Fc4Da23C21f829d46",
+    "name": "Ping",
+    "symbol": "PING"
+   },
+   "quoteToken": {
+    "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "name": "USD Coin",
+    "symbol": "USDC"
+   },
+   "priceNative": "0.0004063",
+   "priceUsd": "0.0004063",
+   "liquidity": {
+    "usd": 285082.48,
+    "base": 350942086,
+    "quote": 142485
+   },
+   "fdv": 406325,
+   "marketCap": 406325,
+   "pairCreatedAt": 1761147317000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "raydium",
+   "pairAddress": "HMqJNKrVf24mUVgdWC4LjuLxWgMBrGU7HAWLji6hLaJQ",
+   "baseToken": {
+    "address": "GMzuntWYJLpNuCizrSR7ZXggiMdDzTNiEmSNHHunpump",
+    "name": "Daydreams",
+    "symbol": "dreams"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.00002881",
+   "priceUsd": "0.002489",
+   "liquidity": {
+    "usd": 302282.91,
+    "base": 60783178,
+    "quote": 1747.1472
+   },
+   "fdv": 2489094,
+   "marketCap": 2489094,
+   "pairCreatedAt": 1737296927000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "HH4D2z7SkBtoS2DAwzs1XCwSRWYbk14KNueU1KhmZcEV",
+   "baseToken": {
+    "address": "69LjZUUzxj3Cb3Fxeo1X4QpYEQTboApkhXTysPpbpump",
+    "name": "Codec Flow",
+    "symbol": "CODEC"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.00005194",
+   "priceUsd": "0.004487",
+   "liquidity": {
+    "usd": 289498.79,
+    "base": 32165889,
+    "quote": 1679.9714
+   },
+   "fdv": 4487171,
+   "marketCap": 4487171,
+   "pairCreatedAt": 1745531898000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "Gmsra1w2AY9BPFoFHtRsBf1QDQHbUV7ay4QgiFPrwCYW",
+   "baseToken": {
+    "address": "ALR5X2H6THn2VDPoMtkVwxVktcN1kQGvxCwLfejzpump",
+    "name": "WURK",
+    "symbol": "WURK"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.0000008920",
+   "priceUsd": "0.00007706",
+   "liquidity": {
+    "usd": 33298.26,
+    "base": 214743507,
+    "quote": 193.8812
+   },
+   "fdv": 77034,
+   "marketCap": 77034,
+   "pairCreatedAt": 1758917777000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "Csqt5aXbzLcSd13DpY6AYLtRKcU5q1NztAPaM67eLxRo",
+   "baseToken": {
+    "address": "EfPoo4wWgxKVToit7yX5VtXXBrhao4G8L7vrbKy6pump",
+    "name": "Dexter AI",
+    "symbol": "DEXTER"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.000002231",
+   "priceUsd": "0.0001942",
+   "liquidity": {
+    "usd": 63033.87,
+    "base": 163119182,
+    "quote": 360.06831
+   },
+   "fdv": 194252,
+   "marketCap": 194252,
+   "pairCreatedAt": 1760658491000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "Ha56U92pMwNh9ksQf7wWhi2Xh9aqDeDQSAZo6m6Jdbqf",
+   "baseToken": {
+    "address": "8a3sEw2kizHxVnT9oLEVLADx8fTMPkjbEGSraqNWpump",
+    "name": "Syra Agent",
+    "symbol": "SYRA"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.0000005598",
+   "priceUsd": "0.00004917",
+   "liquidity": {
+    "usd": 22889.52,
+    "base": 233930261,
+    "quote": 129.6348
+   },
+   "fdv": 48834,
+   "marketCap": 48834,
+   "pairCreatedAt": 1762513345000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "raydium",
+   "pairAddress": "dAVkU4eGCj9qzEV2pDFynpF3nwL97odmbFHfDBKDvLz",
+   "labels": [
+    "CLMM"
+   ],
+   "baseToken": {
+    "address": "PAYmo6moDF3Ro3X6bU2jwe2UdBnBhv8YjLgL1j4DxGu",
+    "name": "PayAI",
+    "symbol": "PAYAI"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.00006929",
+   "priceUsd": "0.005986",
+   "liquidity": {
+    "usd": 605631.7,
+    "base": 58884046,
+    "quote": 2930.1174
+   },
+   "fdv": 5986056,
+   "marketCap": 5986056,
+   "pairCreatedAt": 1763492873000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "5XbRDoL7YpKYwUKSfBZBFiJaipUtVXrFVtyVXoVSeKsQ",
+   "baseToken": {
+    "address": "DNhQZ1CE9qZ2FNrVhsCXwQJ2vZG8ufZkcYakTS5Jpump",
+    "name": "zauthx402",
+    "symbol": "ZAUTH"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.00001514",
+   "priceUsd": "0.001310",
+   "liquidity": {
+    "usd": 128382.73,
+    "base": 48775857,
+    "quote": 745.4496
+   },
+   "fdv": 1302893,
+   "marketCap": 1237389,
+   "pairCreatedAt": 1765299909000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "EyBH5LZFgywjAvJZefx6SSbvo3i3hF67WKV45L4cErwk",
+   "baseToken": {
+    "address": "3oEHLDg8VokqBM37u7ohkbKUKcdPE8sT8Btgrxovpump",
+    "name": "CollabraChain",
+    "symbol": "COLLA"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.00000005251",
+   "priceUsd": "0.000004571",
+   "liquidity": {
+    "usd": 6055.74,
+    "base": 658672555,
+    "quote": 34.9764
+   },
+   "fdv": 4391,
+   "marketCap": 4391,
+   "pairCreatedAt": 1766690517000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "raydium",
+   "pairAddress": "GtqCTTrhaGCfvsRGa7HvVJ8dN9sNP4YCQvfAc4xWNipZ",
+   "labels": [
+    "CPMM"
+   ],
+   "baseToken": {
+    "address": "Dxg9cLvssqb1WEMpyynjf17kGRc4UTNyUqjzNj99opus",
+    "name": "Opus Genesis",
+    "symbol": "OPUS"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.000006333",
+   "priceUsd": "0.0005556",
+   "liquidity": {
+    "usd": 168305.94,
+    "base": 151454484,
+    "quote": 959.2268
+   },
+   "fdv": 555587,
+   "marketCap": 277816,
+   "pairCreatedAt": 1768935443000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "AQFn8wKSsYVRiGHx7sBhpbkxg7y6gbfepUio4akrbe8b",
+   "baseToken": {
+    "address": "Ckit5s1Cpc3RdMh1HrhfW2nAy4PnkkgjXgXMeykbpump",
+    "name": "XONA AGENT",
+    "symbol": "XONA"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.000004044",
+   "priceUsd": "0.0003502",
+   "liquidity": {
+    "usd": 53934.89,
+    "base": 77072683,
+    "quote": 311.1348
+   },
+   "fdv": 350120,
+   "marketCap": 350120,
+   "pairCreatedAt": 1769162792000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "AepmeW4KJXVMnWfcChjyXnShojNUSQgVDKB1j1CATidt",
+   "baseToken": {
+    "address": "93VXFhKsGXsraivwdwAwoVXHKd4U1TFL64oQYpVjpump",
+    "name": "Deepnets",
+    "symbol": "DNET"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.0000001503",
+   "priceUsd": "0.00001288",
+   "liquidity": {
+    "usd": 9826.44,
+    "base": 380377465,
+    "quote": 57.4495
+   },
+   "fdv": 12340,
+   "marketCap": 12340,
+   "pairCreatedAt": 1773468304000
+  },
+  {
+   "chainId": "base",
+   "dexId": "uniswap",
+   "pairAddress": "0x83a29b6619907f80e5a47d40f53d4af239a69980f22a08b10f43d357a9f06209",
+   "labels": [
+    "v4"
+   ],
+   "baseToken": {
+    "address": "0xd7bc6a05a56655FB2052F742B012d1DFD66e1BA3",
+    "name": "MiroShark",
+    "symbol": "MiroShark"
+   },
+   "quoteToken": {
+    "address": "0x4200000000000000000000000000000000000006",
+    "name": "Wrapped Ether",
+    "symbol": "WETH"
+   },
+   "priceNative": "0.0000000008011",
+   "priceUsd": "0.000001707",
+   "liquidity": {
+    "usd": 97729.21,
+    "base": 34798178960,
+    "quote": 17.9742
+   },
+   "fdv": 170752,
+   "marketCap": 170752,
+   "pairCreatedAt": 1774370881000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "GtGC8eNaLrkfTW5M2hQoUDFLsy5z23p1k2NFndQbVTXS",
+   "baseToken": {
+    "address": "2xpoapWZuP4sRHnAxtXHibe57RhKDLVo7a3a3MEqpump",
+    "name": "Homebrew Robotics",
+    "symbol": "BREW"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.000003679",
+   "priceUsd": "0.0003172",
+   "liquidity": {
+    "usd": 46106.82,
+    "base": 72279844,
+    "quote": 268.7849
+   },
+   "fdv": 317268,
+   "marketCap": 317268,
+   "pairCreatedAt": 1775870950000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "pairAddress": "5hCoPUqEoYaiReGeQvm9hDkgxyhWute8D1VhaHvcLtXs",
+   "baseToken": {
+    "address": "6hKtz8FV7cAQMrbjcBZeTQAcrYep3WCM83164JpJpump",
+    "name": "MPP32",
+    "symbol": "M32"
+   },
+   "quoteToken": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL"
+   },
+   "priceNative": "0.0000008924",
+   "priceUsd": "0.00007689",
+   "liquidity": {
+    "usd": 26687.05,
+    "base": 174515240,
+    "quote": 153.9889
+   },
+   "fdv": 76879,
+   "marketCap": 76879,
+   "pairCreatedAt": 1776366897000
+  },
+  {
+   "chainId": "base",
+   "dexId": "uniswap",
+   "pairAddress": "0x246d577618ebda0c1c057fa83a7b00b8e73c45d49072d2c44ce69dd6145f8764",
+   "labels": [
+    "v4"
+   ],
+   "baseToken": {
+    "address": "0x9CC8C9C88ba07Ce24D54597E174C4127C7995757",
+    "name": "ResearchSynth by Virtuals",
+    "symbol": "R"
+   },
+   "quoteToken": {
+    "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "name": "USD Coin",
+    "symbol": "USDC"
+   },
+   "priceNative": "0.00001160",
+   "priceUsd": "0.00001160",
+   "liquidity": {
+    "usd": 4.71,
+    "base": 194820,
+    "quote": 2.4519
+   },
+   "fdv": 11591,
+   "marketCap": 11591,
+   "pairCreatedAt": 1778538369000
+  }
+ ]
+}
