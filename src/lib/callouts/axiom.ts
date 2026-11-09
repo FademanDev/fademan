@@ -40,17 +40,6 @@ export class AxiomResponseError extends Error {
   }
 }
 
-/**
- * HTTP 425 "Too Early" on refresh (seen 2026-11-09 from a GitHub runner minutes after login): the access token is
- * still valid, so Axiom refuses to rotate yet. Not a broken session: the run imports nothing and the next run retries.
- */
-export class AxiomTooEarlyError extends Error {
-  constructor() {
-    super("axiom_refresh_too_early");
-    this.name = "AxiomTooEarlyError";
-  }
-}
-
 export interface AxiomStore {
   claimLease(provider: string, leaseSeconds: number): Promise<boolean>;
   releaseLease(provider: string): Promise<void>;
@@ -78,7 +67,8 @@ async function refresh(deps: AxiomDeps, refreshToken: string, now: Date): Promis
     body: JSON.stringify({ v: 2 }),
     cache: "no-store",
   });
-  if (res.status === 425) throw new AxiomTooEarlyError();
+  // HTTP 425 seen 2026-11-09 from a GitHub runner; cause unknown (the browser refreshes ~4.5 min after login without it).
+  // Treated as a failure so the job and calloutsDegraded surface it; never silently skipped.
   if (res.status === 401 || res.status === 403) throw new AxiomSessionError(`refresh refused (HTTP ${res.status})`);
   if (!res.ok) throw new AxiomResponseError(`refresh HTTP ${res.status}`);
   const cookies = cookiesFromSetCookie(setCookieLines(res));
@@ -109,12 +99,6 @@ export async function fetchAxiomCallouts(deps: AxiomDeps, input: FetchCalloutsIn
   }
   try {
     return await fetchUnderLease(deps, input);
-  } catch (err) {
-    if (err instanceof AxiomTooEarlyError) {
-      logger.info("axiom.refresh_too_early", {});
-      return [];
-    }
-    throw err;
   } finally {
     try {
       await deps.store.releaseLease(PROVIDER);

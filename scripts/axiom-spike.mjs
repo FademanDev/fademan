@@ -65,10 +65,6 @@ async function main() {
   const t1 = await r1.text();
   const c1 = cookiesFrom(r1.headers.getSetCookie?.() ?? []);
   console.log("refresh:", JSON.stringify({ status: r1.status, contentType: r1.headers.get("content-type"), cfMitigated: r1.headers.get("cf-mitigated"), gotAccess: Boolean(c1["auth-access-token"]), rotatedRefresh: Boolean(c1["auth-refresh-token"]), body: describeBody(t1, r1.headers.get("content-type")) }));
-  if (r1.status === 425) {
-    console.log("RESULT: RETRY (425 Too Early: the access token from this login is still valid; wait > 15 min after login with every Axiom tab closed, then run again)");
-    process.exit(3);
-  }
   if (!c1["auth-access-token"]) {
     console.log("RESULT: FAIL (no access token from refresh)");
     process.exit(2);

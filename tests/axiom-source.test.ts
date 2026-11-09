@@ -104,9 +104,9 @@ describe("fetchAxiomCallouts", () => {
     expect(t.log.at(-1)).toBe("release");
   });
 
-  it("425 Too Early on refresh (access still valid server-side) → nothing imported this run, not an error", async () => {
+  it("425 on refresh is a failure (job fails, degraded flag), never a silent skip; lease released", async () => {
     const t = setup({ refreshToken: "r1", accessToken: null, accessExpiresAt: null }, [{ status: 425, body: {} }]);
-    expect(await fetchAxiomCallouts(t.deps, input)).toEqual([]);
+    await expect(fetchAxiomCallouts(t.deps, input)).rejects.toBeInstanceOf(AxiomResponseError);
     expect(t.log).toEqual(["lease", "fetch:/refresh-access-token", "release"]);
   });
 
