@@ -4,9 +4,11 @@ import "./globals.css";
 import "./components.css";
 import "./mascot.css";
 import "./motion.css";
+import "./wallet.css";
 import { BRAND_NAME, SITE_DESCRIPTION, THEME_COLOR_FELT } from "@/lib/brand";
 import { MOTION_BOOT_SCRIPT } from "@/lib/motion-boot";
 import { getPublicEnv } from "@/lib/public-env";
+import { VoxelParticles } from "@/components/ui/VoxelParticles";
 
 // Fonts per DESIGN_SYSTEM.md §2.2 (template lines 4-6). Gloock ships weight 400 only.
 const gloock = Gloock({
@@ -59,10 +61,16 @@ export default function RootLayout({
 }>) {
   return (
     // suppressHydrationWarning: the boot script below adds data-motion to <html> before React hydrates.
-    <html lang="en" className={`${gloock.variable} ${hanken.variable} ${jetbrains.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${gloock.variable} ${hanken.variable} ${jetbrains.variable}`}
+      suppressHydrationWarning
+    >
       <body>
         {/* Scroll-motion boot: sets html[data-motion] before first paint (src/lib/motion-boot.ts, DESIGN_SYSTEM §7.3). */}
         <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT_SCRIPT }} />
+        {/* Particle background behind the whole page (DESIGN_SYSTEM §6.2); off under reduced motion. */}
+        {/* <VoxelParticles /> */}
         {children}
       </body>
     </html>

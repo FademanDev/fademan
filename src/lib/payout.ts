@@ -1,17 +1,17 @@
 /**
- * ERC-20 payout from the dispenser EOA with a nonce-bound state machine (PRD F7, ARCHITECTURE §6.6, ADR-13).
+ * SPL payout from the dispenser keypair with a blockhash-bound state machine (PRD F7, ARCHITECTURE §6.6, ADR-19).
  *
- * Invariant: a `daily_results` row is bound to exactly ONE dispenser nonce for its whole life. A new nonce is
- * taken only after the previous one is provably burnt without paying (receipt `reverted` for our own hash).
- * Order per attempt: reserve nonce → sign locally → persist `sent` (hash, raw, nonce) → broadcast.
- * Timeouts / lost mempool entries re-broadcast the IDENTICAL raw transaction (same hash, same nonce), so a
- * slow transaction can never be paid twice. `timeout` and `nonce_conflict` are terminal (manual review).
+ * Invariant: a `daily_results` row never has two transactions that could both land. A Solana transaction carries a
+ * recent blockhash and is valid only until `lastValidBlockHeight`. Order per attempt: sign locally → persist `sent`
+ * (signature, raw, lastValidBlockHeight) → broadcast. While the blockhash is valid, only the IDENTICAL raw transaction
+ * is re-broadcast (same signature). A new transaction is built only after the old one is provably dead: it landed
+ * with an error (`reverted`) or the cluster passed its lastValidBlockHeight and the signature is unknown (`expired`).
+ * `confirmed` only after a confirmed/finalized status without error. No fake signatures, decimals from the mint.
  *
  * The chain is abstracted (`PayoutChain`) so the machine is unit-tested with a fake; the real implementation
- * (viem) lives in src/lib/chain/payout-rpc.ts and is only built when PAYOUT_MODE ≠ dry_run (Phase 4B+).
+ * (web3.js + spl-token) lives in src/lib/chain/payout-solana.ts and is only built when PAYOUT_MODE ≠ dry_run.
  */
-import type { Address, Hex } from "viem";
-import { PAYOUT_CONFIRM_TIMEOUT_MS, PAYOUT_MAX_ATTEMPTS } from "@/lib/rules";
+import { PAYOUT_MAX_ATTEMPTS } from "@/lib/rules";
 import { rawAmount } from "@/lib/distribution";
 import type { PayoutFailKind, PayoutStatus } from "@/types/domain";
 
@@ -20,42 +20,39 @@ export interface PayoutRow {
   address: string;
   amount: number;
   payout_status: PayoutStatus;
-  tx_hash: Hex | null;
-  tx_nonce: number | null;
-  tx_from: Address | null;
-  tx_raw: Hex | null;
+  /** Transaction signature (base58). */
+  tx_hash: string | null;
+  /** Signed transaction, base64. Re-broadcast verbatim while its blockhash is valid. */
+  tx_raw: string | null;
+  last_valid_block_height: number | null;
   sent_at: string | null;
   attempts: number;
   fail_kind: PayoutFailKind | null;
 }
 
+export type SignatureState = "success" | "failed" | "pending" | "not_found";
+
 /** Minimal chain surface used by the payout logic. */
 export interface PayoutChain {
-  /** Dispenser address, lowercase. */
-  readonly dispenser: Address;
-  getDecimals(token: Address): Promise<number>;
-  /** eth_getTransactionCount(dispenser, tag): "pending" = next free nonce, "latest" = count of mined txs. */
-  getNonce(tag: "pending" | "latest"): Promise<number>;
-  /** Build, estimate and sign locally. No broadcast. */
-  signTransfer(args: { token: Address; to: Address; amountRaw: bigint; nonce: number }): Promise<{ hash: Hex; raw: Hex }>;
-  /** eth_sendRawTransaction. "already known" / "nonce too low" must be non-fatal (resolve with the hash). */
-  broadcast(raw: Hex): Promise<Hex>;
-  getReceipt(hash: Hex): Promise<"success" | "reverted" | "pending">;
+  /** Dispenser public key (base58). */
+  readonly dispenser: string;
+  getMintDecimals(mint: string): Promise<number>;
+  /** Build (create recipient ATA idempotently + transferChecked) with a fresh blockhash and sign locally. No broadcast. */
+  signTransfer(args: { mint: string; to: string; amountRaw: bigint }): Promise<{ signature: string; raw: string; lastValidBlockHeight: number }>;
+  /** Send the raw transaction. Re-sending an already-processed raw must resolve with its signature (non-fatal). */
+  broadcast(raw: string): Promise<string>;
+  /** Status with history search: confirmed/finalized without error = success. */
+  getStatus(signature: string): Promise<SignatureState>;
+  /** Current block height (commitment `confirmed`). */
+  getBlockHeight(): Promise<number>;
 }
 
-/** nonce `n` is consumed when the mined count exceeds it. */
-export const isNonceConsumed = (latestCount: number, nonce: number): boolean => latestCount > nonce;
-
 export type PayoutUpdate =
-  /** nonce reserved before signing (row stays pending) */
-  | { payout_status: "pending"; tx_nonce: number; tx_from: Address; last_error: null }
-  | { payout_status: "sent"; tx_hash: Hex; tx_raw: Hex; tx_nonce: number; tx_from: Address; sent_at: string; attempts: number; last_error: string | null; fail_kind: null }
+  | { payout_status: "sent"; tx_hash: string; tx_raw: string; last_valid_block_height: number; sent_at: string; attempts: number; last_error: string | null; fail_kind: null }
   | { payout_status: "confirmed"; paid_at: string; last_error: null }
   | { payout_status: "failed"; fail_kind: PayoutFailKind; attempts: number; last_error: string }
-  /** retry after a reverted receipt: everything cleared, a new nonce is taken next run */
-  | { payout_status: "pending"; tx_nonce: null; tx_hash: null; tx_raw: null; tx_from: null; sent_at: null; fail_kind: null; last_error: null }
-  /** retry after a signing failure: the reserved nonce is kept */
-  | { payout_status: "pending"; fail_kind: null; last_error: null };
+  /** retry: the previous transaction is provably dead, everything cleared, a new one is built next run */
+  | { payout_status: "pending"; tx_hash: null; tx_raw: null; last_valid_block_height: null; sent_at: null; fail_kind: null; last_error: null };
 
 export class PayoutRaceError extends Error {
   constructor(message = "another run owns this payout row") {
@@ -65,12 +62,9 @@ export class PayoutRaceError extends Error {
 }
 
 export interface PayoutContext {
-  token: Address;
+  mint: string;
   now: Date;
-  /**
-   * Conditional write: apply `update` only while the row is still in `from` (and, for a nonce reservation,
-   * while tx_nonce IS NULL). Resolves false when no row matched (another run won).
-   */
+  /** Conditional write: apply `update` only while the row is still in `from`. Resolves false when another run won. */
   persist(update: PayoutUpdate, from: PayoutStatus): Promise<boolean>;
 }
 
@@ -78,48 +72,30 @@ function failed(kind: PayoutFailKind, attempts: number, last_error: string): Pay
   return { payout_status: "failed", fail_kind: kind, attempts, last_error };
 }
 
-/** For a `pending` row: reserve a nonce, sign, persist `sent`, then broadcast. Every state change is persisted here. */
+/** For a `pending` row: sign, persist `sent`, then broadcast. Every state change is persisted here. */
 export async function processPending(row: PayoutRow, chain: PayoutChain, ctx: PayoutContext): Promise<PayoutUpdate> {
   if (row.payout_status !== "pending") throw new Error(`processPending called on ${row.payout_status}`);
 
-  // 1. nonce: reuse a reservation from a run that died before signing, else take the next free one
-  let nonce: number;
-  if (row.tx_nonce !== null) {
-    const latest = await chain.getNonce("latest");
-    if (isNonceConsumed(latest, row.tx_nonce)) {
-      const u = failed("nonce_conflict", row.attempts, "reserved nonce was consumed before our transaction was signed; manual review");
-      await ctx.persist(u, "pending");
-      return u;
-    }
-    nonce = row.tx_nonce;
-  } else {
-    nonce = await chain.getNonce("pending");
-    const reserve: PayoutUpdate = { payout_status: "pending", tx_nonce: nonce, tx_from: chain.dispenser, last_error: null };
-    if (!(await ctx.persist(reserve, "pending"))) throw new PayoutRaceError();
-  }
-
-  // 2. amount in raw units (decimals from the token contract, never hardcoded)
-  const decimals = await chain.getDecimals(ctx.token);
-  const amountRaw = rawAmount(row.amount, decimals);
-
-  // 3. sign locally; nothing is on chain yet if this fails
-  let signed: { hash: Hex; raw: Hex };
+  // 1. amount in raw units (decimals from the mint, never hardcoded)
+  let signed: { signature: string; raw: string; lastValidBlockHeight: number };
   try {
-    signed = await chain.signTransfer({ token: ctx.token, to: row.address as Address, amountRaw, nonce });
+    const decimals = await chain.getMintDecimals(ctx.mint);
+    signed = await chain.signTransfer({ mint: ctx.mint, to: row.address, amountRaw: rawAmount(row.amount, decimals) });
   } catch (err) {
+    // nothing exists on chain yet
     const u = failed("send", row.attempts + 1, errorText(err));
     await ctx.persist(u, "pending");
     return u;
   }
 
-  // 4. commit `sent` BEFORE broadcasting: the hash/nonce/raw are known and recoverable even if we crash now
+  // 2. commit `sent` BEFORE broadcasting: signature/raw/expiry are recoverable even if we crash now
   const sent: PayoutUpdate = {
-    payout_status: "sent", tx_hash: signed.hash, tx_raw: signed.raw, tx_nonce: nonce, tx_from: chain.dispenser,
+    payout_status: "sent", tx_hash: signed.signature, tx_raw: signed.raw, last_valid_block_height: signed.lastValidBlockHeight,
     sent_at: ctx.now.toISOString(), attempts: row.attempts + 1, last_error: null, fail_kind: null,
   };
   if (!(await ctx.persist(sent, "pending"))) throw new PayoutRaceError();
 
-  // 5. broadcast; a failure here is not a payout failure (next run re-broadcasts the same raw)
+  // 3. broadcast; a failure here is not a payout failure (next run re-broadcasts the same raw or detects expiry)
   try {
     await chain.broadcast(signed.raw);
     return sent;
@@ -130,69 +106,69 @@ export async function processPending(row: PayoutRow, chain: PayoutChain, ctx: Pa
   }
 }
 
-/** For a `sent` row: confirm, detect a burnt nonce, re-broadcast the same raw after a timeout, or fail terminally. */
+/**
+ * For a `sent` row: confirm, record an on-chain failure, keep re-broadcasting the identical raw while its blockhash is
+ * valid, or declare it `expired` once the cluster is past lastValidBlockHeight and the signature is still unknown.
+ * Returns null while the transaction is in flight.
+ */
 export async function processSent(row: PayoutRow, chain: PayoutChain, ctx: PayoutContext): Promise<PayoutUpdate | null> {
-  if (row.payout_status !== "sent" || !row.tx_hash || row.tx_nonce === null || !row.tx_raw || !row.tx_from) {
-    throw new Error("processSent requires a sent row with tx_hash, tx_nonce, tx_raw and tx_from");
+  if (row.payout_status !== "sent" || !row.tx_hash || !row.tx_raw || row.last_valid_block_height === null) {
+    throw new Error("processSent requires a sent row with tx_hash, tx_raw and last_valid_block_height");
   }
-  const decide = async (): Promise<PayoutUpdate | null> => {
-    const receipt = await chain.getReceipt(row.tx_hash as Hex);
-    if (receipt === "success") return { payout_status: "confirmed", paid_at: ctx.now.toISOString(), last_error: null };
-    if (receipt === "reverted") return failed("reverted", row.attempts, "reverted on-chain: nonce consumed, no transfer happened");
-
-    const latest = await chain.getNonce("latest");
-    if (isNonceConsumed(latest, row.tx_nonce as number)) {
-      // receipt/nonce read lag: look once more before declaring a conflict
-      const again = await chain.getReceipt(row.tx_hash as Hex);
-      if (again === "success") return { payout_status: "confirmed", paid_at: ctx.now.toISOString(), last_error: null };
-      if (again === "reverted") return failed("reverted", row.attempts, "reverted on-chain: nonce consumed, no transfer happened");
-      return failed("nonce_conflict", row.attempts, "nonce consumed by another transaction; manual review");
-    }
-
-    const sentAt = row.sent_at ? new Date(row.sent_at).getTime() : ctx.now.getTime();
-    if (ctx.now.getTime() - sentAt <= PAYOUT_CONFIRM_TIMEOUT_MS) return null; // still in flight
-
-    if (row.attempts < PAYOUT_MAX_ATTEMPTS) {
-      let note = "re-broadcast after timeout";
-      try {
-        await chain.broadcast(row.tx_raw as Hex); // identical raw: same hash, same nonce
-      } catch (err) {
-        note = `re-broadcast failed: ${errorText(err)}`;
-      }
-      return {
-        payout_status: "sent", tx_hash: row.tx_hash as Hex, tx_raw: row.tx_raw as Hex, tx_nonce: row.tx_nonce as number, tx_from: row.tx_from as Address,
-        sent_at: row.sent_at ?? ctx.now.toISOString(), attempts: row.attempts + 1, last_error: note, fail_kind: null,
-      };
-    }
-    // the transaction may still be mined later, so no new nonce is ever taken: terminal, manual fee-bump [TERBUKA]
-    return failed("timeout", row.attempts, `not mined after ${row.attempts} broadcasts; manual review (same-nonce fee bump)`);
+  const fromState = (s: SignatureState): PayoutUpdate | null => {
+    if (s === "success") return { payout_status: "confirmed", paid_at: ctx.now.toISOString(), last_error: null };
+    if (s === "failed") return failed("reverted", row.attempts, "landed with an error: fee spent, no transfer");
+    return null;
   };
+
+  const decide = async (): Promise<PayoutUpdate | null> => {
+    const state = await chain.getStatus(row.tx_hash as string);
+    const known = fromState(state);
+    if (known) return known;
+    if (state === "pending") return null; // seen by the cluster, not yet confirmed
+
+    // not_found: still valid → re-broadcast the identical raw; past expiry → look once more, then it is dead
+    const height = await chain.getBlockHeight();
+    if (height <= (row.last_valid_block_height as number)) {
+      try {
+        await chain.broadcast(row.tx_raw as string);
+      } catch {
+        /* the next run retries the same raw; nothing to persist */
+      }
+      return null;
+    }
+    const again = await chain.getStatus(row.tx_hash as string);
+    const late = fromState(again);
+    if (late) return late;
+    if (again === "pending") return null;
+    return failed("expired", row.attempts, `blockhash expired at height ${row.last_valid_block_height} without the transaction landing`);
+  };
+
   const update = await decide();
   if (update) await ctx.persist(update, "sent");
   return update;
 }
 
-/** Retry gate for `failed` rows (00:35 run). Pure; the caller persists. */
-export function retryUpdate(row: PayoutRow, maxAttempts: number): PayoutUpdate | null {
+/** Retry gate for `failed` rows (00:35 run). Every Solana fail kind is provably dead, so a new transaction is safe. Pure. */
+export function retryUpdate(row: PayoutRow, maxAttempts: number = PAYOUT_MAX_ATTEMPTS): PayoutUpdate | null {
   if (row.payout_status !== "failed" || row.attempts >= maxAttempts) return null;
-  if (row.fail_kind === "send") return { payout_status: "pending", fail_kind: null, last_error: null }; // nonce kept
-  if (row.fail_kind === "reverted") {
-    return { payout_status: "pending", tx_nonce: null, tx_hash: null, tx_raw: null, tx_from: null, sent_at: null, fail_kind: null, last_error: null };
-  }
-  return null; // timeout / nonce_conflict: terminal
+  if (row.fail_kind !== "send" && row.fail_kind !== "reverted" && row.fail_kind !== "expired") return null;
+  return { payout_status: "pending", tx_hash: null, tx_raw: null, last_valid_block_height: null, sent_at: null, fail_kind: null, last_error: null };
 }
 
 const HEX64_RE = /\b(?:0x)?[0-9a-fA-F]{64}\b/g;
+/** JSON Web Tokens. */
+const JWT_RE = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g;
+/** Long base58 strings (a 64-byte secret key is ~88 chars). Signatures are redacted too; they live in tx_hash anyway. */
+const BASE58_LONG_RE = /\b[1-9A-HJ-NP-Za-km-z]{80,}\b/g;
+/** JSON byte arrays (a secret key exported as [12,34,...]). */
+const BYTE_ARRAY_RE = /\[\s*\d{1,3}(?:\s*,\s*\d{1,3}){31,}\s*\]/g;
 
-/** Error text safe for the database: viem's shortMessage when present, 64-hex secrets redacted, 500 chars max. */
+/** Error text safe for the database: secrets redacted, 500 chars max. */
 export function errorText(err: unknown, secrets: readonly string[] = []): string {
-  const short = (err as { shortMessage?: unknown })?.shortMessage;
-  let msg = typeof short === "string" ? short : err instanceof Error ? err.message : String(err);
+  let msg = err instanceof Error ? err.message : String(err);
   for (const s of secrets) {
-    if (!s) continue;
-    msg = msg.split(s).join("[redacted]");
-    const bare = s.replace(/^0x/i, "");
-    if (bare.length >= 16) msg = msg.split(bare).join("[redacted]");
+    if (s) msg = msg.split(s).join("[redacted]");
   }
-  return msg.replace(HEX64_RE, "[redacted]").slice(0, 500);
+  return msg.replace(BYTE_ARRAY_RE, "[redacted]").replace(HEX64_RE, "[redacted]").replace(JWT_RE, "[redacted]").replace(BASE58_LONG_RE, "[redacted]").slice(0, 500);
 }

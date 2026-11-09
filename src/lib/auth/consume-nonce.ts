@@ -4,7 +4,8 @@ import { getEnv } from "@/lib/env";
 import { ApiError } from "@/lib/http";
 import { MSG } from "@/lib/messages";
 import { getServiceClient } from "@/lib/supabase/server";
-import { buildSignMessage } from "@/lib/auth/message";
+import { buildMessageFor } from "@/lib/auth/message";
+import type { NoncePurpose } from "@/types/domain";
 import { checkNonce, isNonceFormat } from "@/lib/auth/nonce";
 import { isSignatureFormat, verifySignedMessage } from "@/lib/auth/verify";
 import { tryNormalizeAddress } from "@/lib/auth/address";
@@ -29,10 +30,10 @@ export function parseSignedClaim(body: unknown): SignedClaim {
 }
 
 /**
- * Verifies the login claim and marks the nonce used (single use, atomic on used_at IS NULL).
- * Throws 401 with the canonical message on any failure.
+ * Verifies a signed claim for `purpose` (login by default, or link_pumpfun) and marks the nonce used
+ * (single use, atomic on used_at IS NULL). Throws 401 with the canonical message on any failure.
  */
-export async function consumeSignedNonce(claim: SignedClaim, expiredMessage: string): Promise<void> {
+export async function consumeSignedNonce(claim: SignedClaim, expiredMessage: string, purpose: NoncePurpose = "login"): Promise<void> {
   const db = getServiceClient();
   const { data: row, error } = await db
     .from("auth_nonces")
@@ -44,17 +45,17 @@ export async function consumeSignedNonce(claim: SignedClaim, expiredMessage: str
 
   const state = checkNonce(
     { nonce: row.nonce, address: row.address, purpose: row.purpose, issuedAt: row.issued_at, expiresAt: row.expires_at, usedAt: row.used_at },
-    { address: claim.address },
+    { address: claim.address, purpose },
     new Date(),
   );
   if (state === "used" || state === "expired") throw new ApiError(401, "nonce_" + state, expiredMessage);
   if (state !== "ok") throw new ApiError(401, "nonce_mismatch", MSG.auth_mismatch);
 
   const env = getEnv();
-  const expected = buildSignMessage({
+  const expected = buildMessageFor(purpose, {
     address: claim.address,
     uri: env.appUrl,
-    chainId: env.chainId,
+    cluster: env.solanaCluster,
     nonce: claim.nonce,
     issuedAt: new Date(row.issued_at).toISOString(),
   });

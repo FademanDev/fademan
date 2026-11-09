@@ -12,6 +12,11 @@ export interface Stats {
   nextDistributionAt: string;
   serverTime: string;
   payoutMode: "dry_run" | "testnet" | "mainnet";
+  /** Outside call import is on but failing or stale. */
+  calloutsDegraded?: boolean;
+  /** Fast test rules active (TEST_RULES=1, dry_run only). */
+  testRules?: boolean;
+  rules?: { callWindowHours: number; minSettledToday: number; minLiquidityUsd: number };
 }
 
 interface StatsState {

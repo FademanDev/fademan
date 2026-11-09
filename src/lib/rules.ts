@@ -69,6 +69,48 @@ export const RATE_LIMITS = {
   verify_ip: { limit: 30, windowMs: 10 * 60_000 },
   verify_address: { limit: 10, windowMs: 10 * 60_000 },
   calls_address: { limit: 10, windowMs: 60_000 },
+  link_address: { limit: 10, windowMs: 10 * 60_000 },
   newsletter_ip: { limit: 5, windowMs: 10 * 60_000 },
 } as const;
 export type RateLimitKey = keyof typeof RATE_LIMITS;
+
+/**
+ * Outside call import (F6, Solana edition 2026-11-09): pump.fun callouts (dormant) and buys from linked wallets.
+ * The import cron runs every IMPORT_INTERVAL_MIN; a callout/buy older than IMPORT_MAX_LAG_MIN when first seen is skipped,
+ * because mc_start is read at import time (DexScreener has no historical market cap). TODO(decision): T3 [ASUMSI]
+ */
+export const IMPORT_INTERVAL_MIN = 15;
+export const IMPORT_MAX_LAG_MIN = 60;
+/** /api/stats flags the import as degraded when no successful run happened for this long. [ASUMSI] */
+export const IMPORT_DEGRADED_AFTER_MIN = 60;
+
+/** A buy from a linked wallet counts as an UP call only from this USD value (anti-farming, owner decision 2026-11-09). TODO(decision): T3 */
+export const MIN_BUY_USD = 25;
+
+/**
+ * Fast test rules (TEST_RULES=1, owner decision 2026-11-09): only while PAYOUT_MODE=dry_run (env.ts), shown as
+ * "Test rules" in the Hall of Wrong, and removed before launch (DEPLOY-CHECKLIST). Production rules are untouched.
+ */
+export const TEST_RULE_VALUES = { callWindowHours: 1, tokenCooldownHours: 1, minLiquidityUsd: 1_000, minSettledToday: 2 } as const;
+
+export interface EffectiveRules {
+  callWindowHours: number;
+  tokenCooldownHours: number;
+  minLiquidityUsd: number;
+  minSettled: { today: number; week: number; all: number };
+  testRules: boolean;
+}
+
+/** The numbers the server applies right now. Pure. */
+export function effectiveRules(testRules: boolean): EffectiveRules {
+  if (!testRules) {
+    return { callWindowHours: CALL_WINDOW_HOURS, tokenCooldownHours: TOKEN_COOLDOWN_HOURS, minLiquidityUsd: MIN_LIQUIDITY_USD, minSettled: { ...MIN_SETTLED }, testRules: false };
+  }
+  return {
+    callWindowHours: TEST_RULE_VALUES.callWindowHours,
+    tokenCooldownHours: TEST_RULE_VALUES.tokenCooldownHours,
+    minLiquidityUsd: TEST_RULE_VALUES.minLiquidityUsd,
+    minSettled: { ...MIN_SETTLED, today: TEST_RULE_VALUES.minSettledToday },
+    testRules: true,
+  };
+}

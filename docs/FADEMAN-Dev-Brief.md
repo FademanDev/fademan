@@ -1,26 +1,3 @@
-## Addendum 2026-11-06: migrasi ke Robinhood Chain
-
-Keputusan pemilik project (2026-11-06) memindahkan FADEMAN dari Solana ke **Robinhood Chain** (EVM, Arbitrum Orbit L2). Addendum ini mengesampingkan bagian asli berikut di bawah: **Ringkasan** (kalimat "Chain tetap Solana"), **Kondisi repo saat ini** (catatan bahwa `wagmi`/`viem` "tidak relevan"), **Peta perubahan REKT → FADEMAN** (wallet-adapter Solana, transfer SPL), **Auth wallet** (verifikasi ed25519), **Impor callout pump.fun** (fitur dihapus seluruhnya), **Distribusi airdrop harian** (SPL → ERC-20), **Variabel env**, **Milestone 6**, dan **Pertanyaan terbuka** "Sumber MC dan likuiditas" (T4, ditutup: DexScreener) serta "pump.fun" (T6, ditutup: fitur dihapus). Isi asli di bawah tidak diubah. Rincian keputusan ada di `PRD.md` v0.4 dan `docs/DEPLOY-CHECKLIST.md` v2.
-
-| Aspek | Solana (brief asli) | Robinhood Chain (berlaku sejak 2026-11-06) |
-| --- | --- | --- |
-| Chain | Solana (devnet → mainnet) | Robinhood Chain, EVM (Arbitrum Orbit L2) |
-| Library wallet | `@solana/wallet-adapter-*`, `@solana/web3.js`, `@solana/spl-token` | `wagmi` + `viem` (+ `@tanstack/react-query` sebagai peer wagmi); modal kustom tanpa RainbowKit; wallet uji: MetaMask, Phantom (mode EVM, EIP-6963), Robinhood Wallet (WalletConnect) |
-| Sign-in | Tanda tangan ed25519 (`tweetnacl` + `bs58`) | EIP-191 secp256k1, diverifikasi `viem.verifyMessage` di server; pesan SIWE-like berawalan `FADEMAN wants you to sign in with your Robinhood Chain account:` dan memuat baris `Chain ID:` |
-| Format alamat | base58 | `0x` + 40 hex, disimpan lowercase, ditampilkan EIP-55 (`0xd8dA…6045`) |
-| Token | Mint SPL $FADE (`NEXT_PUBLIC_FADE_MINT`) | Kontrak ERC-20 $FADE (`NEXT_PUBLIC_FADE_TOKEN`); alamat kontrak dan siapa yang deploy masih [TERBUKA] T2 |
-| Saldo (minimum hold) | Helius RPC | ERC-20 `balanceOf` + `decimals` lewat RPC (`CHAIN_RPC_URL`) |
-| Payout | Transfer SPL + ATA dari wallet dispenser | Transfer ERC-20 dari EOA dispenser lewat viem; state machine terikat nonce (kolom `tx_nonce`, `tx_from`, `tx_raw`, `fail_kind`; migrasi 0004) |
-| Sumber harga | Solana Tracker (`PRICE_API_KEY`) | DexScreener (tanpa key), `PRICE_PROVIDER=dexscreener` |
-| Impor callout pump.fun | Fitur + milestone 6 | Dihapus (pump.fun hanya ada di Solana) |
-| Nama env | `SOLANA_PROVIDER`, `HELIUS_RPC_URL`, `NEXT_PUBLIC_FADE_MINT`, `SOLANA_DISPENSER_PRIVATE_KEY`, `PRICE_API_KEY`, `PAYOUT_MODE=dry_run\|devnet\|mainnet` | `CHAIN_PROVIDER=mock\|rpc`, `CHAIN_ID`, `NEXT_PUBLIC_CHAIN_ID`, `CHAIN_RPC_URL`, `NEXT_PUBLIC_FADE_TOKEN`, `DISPENSER_PRIVATE_KEY`, `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`, `PRICE_PROVIDER=mock\|dexscreener`, `PAYOUT_MODE=dry_run\|testnet\|mainnet` |
-| Tahap jaringan | devnet → mainnet | Testnet (chain ID 46630) → mainnet (chain ID 4663). Fase 4 dibagi 4A (migrasi kode: mock + `dry_run`, tanpa jaringan) dan 4B (deploy testnet) |
-| Explorer | Solscan / Solana Explorer | Blockscout: testnet `https://explorer.testnet.chain.robinhood.com`, mainnet `https://robinhoodchain.blockscout.com` |
-
-Urutan prioritas sumber tidak berubah; addendum ini mengesampingkan isi asli yang bertentangan.
-
----
-
 # FADEMAN — Dev Brief
 
 Nov 3, 2026 · @bim

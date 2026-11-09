@@ -26,7 +26,8 @@ export function mockMarketFor(mint: string, at: Date): Market {
   const hour = Math.floor(at.getTime() / 3_600_000);
   const drift = ((hash(`${mint}:${hour}`) % 2001) - 1000) / 10_000; // -10% .. +10%
   const mc = Math.round(base * (1 + drift) * 100) / 100;
-  return { mc, liq: Math.round(mc * 0.08 * 100) / 100, lastKnownMc: mc, source: "mock" };
+  // mock supply of 1B tokens → price = mc / 1e9 (only used to value imported buys)
+  return { mc, liq: Math.round(mc * 0.08 * 100) / 100, lastKnownMc: mc, source: "mock", priceUsd: mc / 1_000_000_000 };
 }
 
 export const mockPriceAdapter: PriceAdapter = {

@@ -8,6 +8,10 @@ export interface Market {
   lastKnownMc: number | null;
   /** Adapter name, stored in calls.price_source. */
   source: string;
+  /** Token symbol as the source reports it (imported callouts have no token_rules row). Optional. */
+  symbol?: string | null;
+  /** USD price of one token, used only to value an imported buy against MIN_BUY_USD. Optional. */
+  priceUsd?: number | null;
 }
 
 export interface PriceAdapter {

@@ -1,6 +1,6 @@
 "use client";
 /** Hall of Wrong + Next distribution (template lines 473-504, USER_FLOWS §6). */
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { CountUp } from "@/components/ui/CountUp";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Pill";
@@ -16,6 +16,7 @@ import { apiFetch } from "@/lib/client/api";
 import { TOKEN_SYMBOL } from "@/lib/brand";
 import { fmtNum, shortAddress, utcDayTime } from "@/lib/format";
 import { DAILY_POOL, MIN_SETTLED } from "@/lib/rules";
+import { WalletCalls } from "@/components/sections/WalletCalls";
 import type { Period } from "@/types/domain";
 
 interface Row {
@@ -34,13 +35,14 @@ interface Board {
   period: Period;
   minCalls: number;
   payoutMode: string;
+  testRules?: boolean;
   rows: Row[];
 }
 
-const NOTE: Record<Period, string> = {
-  today: `Ranked by wrong rate across today's settled calls, minimum ${MIN_SETTLED.today} calls. Ties go to the wallet with more calls.`,
-  week: `Ranked by wrong rate across this week's settled calls, minimum ${MIN_SETTLED.week} calls.`,
-  all: `Ranked by wrong rate across every settled call since launch, minimum ${MIN_SETTLED.all} calls.`,
+const NOTE: Record<Period, (min: number) => string> = {
+  today: (min) => `Ranked by wrong rate across today's settled calls, minimum ${min} calls. Ties go to the wallet with more calls.`,
+  week: (min) => `Ranked by wrong rate across this week's settled calls, minimum ${min} calls.`,
+  all: (min) => `Ranked by wrong rate across every settled call since launch, minimum ${min} calls.`,
 };
 const PERIOD_WORD: Record<Period, string> = { today: "today", week: "this week", all: "yet" };
 
@@ -53,6 +55,7 @@ export function HallOfWrong() {
   const { stats } = useStats();
   const s = useSession();
   const { ref: sideRef, inView: sideInView } = useInView<HTMLDivElement>("0px", true);
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -65,6 +68,8 @@ export function HallOfWrong() {
   }, [period]);
 
   const dry = (board?.payoutMode ?? stats?.payoutMode) === "dry_run";
+  const testRules = board?.testRules ?? stats?.testRules ?? false;
+  const minFor = (p: Period) => (board && board.period === p ? board.minCalls : MIN_SETTLED[p]);
 
   return (
     <section id="hall">
@@ -73,7 +78,7 @@ export function HallOfWrong() {
           <Mascot pose="hall" alt={ALT.headHall} size="head" live={false} />
           <h2>Hall of Wrong</h2>
         </div>
-        <p>{NOTE[period]}</p>
+        <p>{NOTE[period](minFor(period))}</p>
       </Reveal>
       <Reveal className="distro panel">
         <div className="distro-main">
@@ -99,7 +104,12 @@ export function HallOfWrong() {
               {p === "today" ? "Today" : p === "week" ? "This Week" : "All Time"}
             </button>
           ))}
-          {dry && <span className="tag" style={{ marginLeft: "auto" }}>DRY RUN</span>}
+          {(dry || testRules) && (
+            <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
+              {testRules && <span className="tag" title="Fast test rules are active: 1h calls, lower minimums. Not the launch rules.">TEST RULES</span>}
+              {dry && <span className="tag">DRY RUN</span>}
+            </span>
+          )}
         </div>
         <div id="hall-panel" role="tabpanel" aria-labelledby={`tab-${period}`}>
           {error && <EmptyState pose="analyst" title="The hall is closed for a moment" text="Fademan couldn't read the leaderboard. Try again shortly." />}
@@ -118,9 +128,15 @@ export function HallOfWrong() {
                 </thead>
                 <RevealGroup as="tbody" key={period}>
                   {board.rows.map((r, i) => (
-                    <tr key={r.address} className={r.address === s.address ? "me" : ""} data-reveal-item style={revealIndex(i)}>
+                    <Fragment key={r.address}>
+                    <tr className={r.address === s.address ? "me" : ""} data-reveal-item style={revealIndex(i)}>
                       <td className="rank">{r.rank}</td>
-                      <td>{shortAddress(r.address)}{r.excludedFromPool && <> <span className="pill ex">NOT IN POOL</span></>}</td>
+                      <td>
+                        <button type="button" className="row-toggle" aria-expanded={open === r.address} aria-controls={`calls-${r.rank}`} onClick={() => setOpen((v) => (v === r.address ? null : r.address))}>
+                          {shortAddress(r.address)} <span aria-hidden="true">{open === r.address ? "▴" : "▾"}</span>
+                        </button>
+                        {r.excludedFromPool && <> <span className="pill ex">NOT IN POOL</span></>}
+                      </td>
                       <td>{r.calls}</td>
                       <td className="down">{(r.wrongRate * 100).toFixed(1)}%<i className="bar" style={{ width: `${Math.round(r.wrongRate * 60)}px` }} /></td>
                       <td>{r.wrongStreak}</td>
@@ -130,6 +146,12 @@ export function HallOfWrong() {
                         <><td>{r.daysInTop10 ?? 0}</td><td>{fmtNum(r.fadeEarned ?? 0)}</td></>
                       )}
                     </tr>
+                    {open === r.address && (
+                      <tr className="calls-row" id={`calls-${r.rank}`}>
+                        <td colSpan={7}><WalletCalls address={r.address} /></td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </RevealGroup>
               </table>

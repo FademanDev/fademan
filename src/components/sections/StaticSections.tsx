@@ -6,8 +6,7 @@ import { NewsletterForm } from "@/components/sections/NewsletterForm";
 import { Reveal, RevealGroup } from "@/components/ui/Reveal";
 import { revealIndex } from "@/lib/motion";
 import { BRAND_NAME, CA_PENDING, DISCLAIMER, SITE_DESCRIPTION, TOKEN_SYMBOL, X_HANDLE, X_URL } from "@/lib/brand";
-import { SUPPORTED_CHAINS } from "@/lib/chain/chains";
-import { addressUrl, explorerBaseUrl } from "@/lib/explorer";
+import { explorerBaseUrl, tokenUrl } from "@/lib/explorer";
 import { shortAddress } from "@/lib/format";
 import { getPublicEnv } from "@/lib/public-env";
 import { VOID_THRESHOLD } from "@/lib/rules";
@@ -89,10 +88,9 @@ export function DailyFade() {
 /** Footer (template 580-590) extended 2026-11-09 per the owner: brand + tagline + X | network column | disclaimer + ©.
  *  Telegram removed; X points to the official account. The disclaimer stays verbatim (PRD NF8). */
 export function Footer() {
-  const { chainId, fadeToken } = getPublicEnv();
-  const chain = chainId !== null ? SUPPORTED_CHAINS[chainId] : undefined;
-  const explorer = explorerBaseUrl(chainId);
-  const caLink = fadeToken ? addressUrl(chainId, fadeToken) : null;
+  const { solanaCluster, fadeMint: fadeToken } = getPublicEnv();
+  const explorer = explorerBaseUrl(solanaCluster);
+  const caLink = fadeToken ? tokenUrl(solanaCluster, fadeToken) : null;
   const year = new Date().getUTCFullYear();
   return (
     <footer>
@@ -110,8 +108,8 @@ export function Footer() {
         <div className="foot-col">
           <span className="label">Network</span>
           <ul>
-            {chain && <li>{chain.name}</li>}
-            {chainId !== null && <li><span className="k">Chain ID</span><code>{chainId}</code></li>}
+            <li>Solana</li>
+            {solanaCluster !== null && <li><span className="k">Cluster</span><code>{solanaCluster}</code></li>}
             {explorer && <li><a href={explorer} target="_blank" rel="noopener noreferrer">Explorer</a></li>}
             <li>
               <span className="k">CA</span>

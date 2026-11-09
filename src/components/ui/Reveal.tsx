@@ -7,7 +7,7 @@
 import { createElement, type CSSProperties, type ReactNode } from "react";
 import { useInView } from "@/hooks/useInView";
 
-type Tag = "div" | "section" | "article" | "ul" | "tbody" | "figure" | "footer";
+type Tag = "div" | "section" | "article" | "ul" | "ol" | "tbody" | "figure" | "footer";
 
 interface BaseProps {
   as?: Tag;

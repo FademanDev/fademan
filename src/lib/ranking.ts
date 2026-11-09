@@ -19,8 +19,8 @@ export function compareWallets(a: RankedRow, b: RankedRow): number {
 }
 
 /** Filter by the period's minimum settled calls, sort, and number from 1. */
-export function rankWallets(aggs: readonly WalletAggregate[], period: Period): RankedRow[] {
-  const min = MIN_SETTLED[period];
+export function rankWallets(aggs: readonly WalletAggregate[], period: Period, minSettled: Readonly<Record<Period, number>> = MIN_SETTLED): RankedRow[] {
+  const min = minSettled[period];
   const rows: RankedRow[] = [];
   for (const a of aggs) {
     const settled = settledCount(a.wrong, a.right);

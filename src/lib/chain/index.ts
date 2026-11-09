@@ -1,8 +1,7 @@
 import "server-only";
-import type { Address } from "viem";
 import { deskClosed, getEnv } from "@/lib/env";
 import { mockChainReader } from "@/lib/chain/mock";
-import { createRpcReader } from "@/lib/chain/rpc";
+import { createHeliusReader } from "@/lib/chain/helius";
 import { meetsMinimumHold } from "@/lib/chain/hold";
 import type { ChainReader } from "@/lib/chain/types";
 
@@ -11,22 +10,22 @@ let reader: ChainReader | null = null;
 export function getChainReader(): ChainReader {
   if (reader) return reader;
   const env = getEnv();
-  reader = env.chainProvider === "mock" ? mockChainReader : createRpcReader(env.chainRpcUrl as string, env.chainId);
+  reader = env.solanaProvider === "mock" ? mockChainReader : createHeliusReader(env.heliusRpcUrl as string);
   return reader;
 }
 
-/** Placeholder token while T2 is undecided; only reachable with CHAIN_PROVIDER=mock (`deskClosed()` guards rpc). */
-const UNSET_TOKEN: Address = "0x0000000000000000000000000000000000000000";
+/** Placeholder mint while the CA is not configured; only reachable with SOLANA_PROVIDER=mock (`deskClosed()` guards helius). */
+const UNSET_MINT = "11111111111111111111111111111111";
 
-/** True when the wallet holds at least MIN_HOLD_FADE of the configured token (R1, re-checked at settle). */
+/** True when the wallet holds at least MIN_HOLD_FADE of the configured mint (R1, re-checked at settle). */
 export async function holdsMinimum(owner: string): Promise<boolean> {
   const env = getEnv();
-  // Pre-launch (no token on a real chain): nobody meets the hold; never query the zero address over RPC.
+  // Pre-launch (no mint on a real cluster): nobody meets the hold; never query a placeholder over RPC.
   if (deskClosed(env)) return false;
-  const token = env.fadeToken ?? UNSET_TOKEN;
+  const mint = env.fadeMint ?? UNSET_MINT;
   const r = getChainReader();
-  const decimals = await r.getTokenDecimals(token);
-  const balance = await r.getTokenBalanceRaw(owner as Address, token);
+  const decimals = await r.getMintDecimals(mint);
+  const balance = await r.getTokenBalanceRaw(owner, mint);
   return meetsMinimumHold(balance, decimals);
 }
 

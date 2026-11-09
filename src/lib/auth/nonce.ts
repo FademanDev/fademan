@@ -1,6 +1,7 @@
 /** Nonce generation and validity. Generation uses Web Crypto (available in Node ≥ 19 and the browser). Pure otherwise. */
 import { NONCE_TTL_MIN } from "@/lib/rules";
 import { sameAddress } from "@/lib/auth/address";
+import type { NoncePurpose } from "@/types/domain";
 
 export const NONCE_BYTES = 16;
 const HEX_RE = /^[0-9a-f]{32}$/;
@@ -21,7 +22,7 @@ export function nonceExpiry(issuedAt: Date): Date {
 export interface StoredNonce {
   nonce: string;
   address: string;
-  purpose: "login";
+  purpose: NoncePurpose;
   issuedAt: string;
   expiresAt: string;
   usedAt: string | null;
@@ -29,11 +30,11 @@ export interface StoredNonce {
 
 export type NonceCheck = "ok" | "used" | "expired" | "address_mismatch" | "purpose_mismatch";
 
-/** Validity of a stored nonce for a verify attempt at `now`. Only `login` nonces exist since F6 was removed; a stray row with another purpose is refused. */
-export function checkNonce(stored: StoredNonce, claim: { address: string }, now: Date): NonceCheck {
+/** Validity of a stored nonce for a verify attempt at `now`. A nonce issued for another purpose (login vs link) is refused. Addresses compare exactly (base58). */
+export function checkNonce(stored: StoredNonce, claim: { address: string; purpose?: NoncePurpose }, now: Date): NonceCheck {
   if (stored.usedAt !== null) return "used";
   if (new Date(stored.expiresAt).getTime() <= now.getTime()) return "expired";
   if (!sameAddress(stored.address, claim.address)) return "address_mismatch";
-  if (stored.purpose !== "login") return "purpose_mismatch";
+  if (stored.purpose !== (claim.purpose ?? "login")) return "purpose_mismatch";
   return "ok";
 }

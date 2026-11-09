@@ -1,5 +1,7 @@
 # FADEMAN — Deploy checklist (Phase 4B Robinhood Chain testnet, Phase 5 mainnet)
 
+> **2026-11-09: FADEMAN is back on Solana (branch `solana-migration`). Use §4.** §1-3 describe the Robinhood Chain edition and stay for rollback.
+
 | | |
 |---|---|
 | Version | v2 · 2026-11-06 (v0.1 of 2026-11-04 described Solana devnet and is superseded) |
@@ -150,3 +152,93 @@ Code: `NEXT_PUBLIC_FADE_TOKEN` may be empty while `PAYOUT_MODE=dry_run` (`env.ts
 - Price source problem: calls stay `open` and are retried; after 12 attempts they are flagged for manual review (`settle_error`), never auto-voided. A token with no DexScreener pair quotes as a dead market and is `excluded` at submit.
 - Compromised dispenser key: move remaining tokens and ETH to a new EOA, set the new `DISPENSER_PRIVATE_KEY`, rotate `CRON_SECRET` and `SESSION_SECRET` (all sessions expire).
 - Bad token in the feed: `UPDATE token_rules SET blocked = true` removes it from feed, scores and ranking immediately (RLS + queries filter on it).
+
+## 3. Callout import (Axiom, Plan A, opened 2026-11-09)
+
+Code ships dormant: with `CALLOUT_SOURCES` empty the cron `import-callouts` (every 15 min) is a no-op and the Callouts section only links wallets (disabled pre-launch). Order matters; do not skip the gate.
+
+1. **Langkah 0 (owner).** Create a dedicated Axiom account for FADEMAN and **never fund it**. Log in, DevTools → Network, and send to the dev session *without cookie values*: the request that loads Robinhood callouts (host, path, method, query; per wallet or global feed), a redacted sample response (callout id, caller wallet 0x, token CA, chain, time), and the refresh request (URL, method, what it sends and receives). Note whether `auth-refresh-token` changes after > 15 min.
+2. **Adapter.** Done 2026-11-09 from the capture: feed `GET https://rh-api1.axiom.trade/callouts-feed`, refresh `POST https://api10.axiom.trade/refresh-access-token` body `{"v":2}` (fixtures in `tests/fixtures/axiom/`).
+3. **Gate (owner).** GitHub → Settings → Secrets: `AXIOM_SPIKE_REFRESH_TOKEN` = the account's `auth-refresh-token` value. Actions → `axiom-spike` → Run workflow with refresh_url `https://api10.axiom.trade/refresh-access-token`, refresh_method `POST`, callouts_url `https://rh-api1.axiom.trade/callouts-feed`. `RESULT: PASS` = JSON callouts reached a datacenter runner with the session only. `FAIL` (challenge, 403, needs browser headers) = **Plan A stops**; keep `CALLOUT_SOURCES` empty and go to Plan B. Delete the secret afterwards (the run rotated the token). HTTP 425 on refresh (first run, 2026-11-09): log in fresh, copy the refresh token, **close every Axiom tab without logging out**, update the secret and run again right away; if it repeats, run `scripts/axiom-spike.mjs` once from the owner's own machine to tell a datacenter refusal from a request-shape refusal. Either way a repeated 425 stops Plan A.
+4. **Database.** SQL Editor: run the PREFLIGHT queries at the top of `supabase/migrations/0005_callout_import.sql`, then the file, then its VERIFY queries.
+5. **Env** (Vercel Production, then **Redeploy**):
+   ```
+   CALLOUT_SOURCES=axiom
+   AXIOM_API_BASE=https://rh-api1.axiom.trade
+   AXIOM_REFRESH_URL=https://api10.axiom.trade/refresh-access-token
+   INTEGRATION_TOKEN_KEY=<openssl rand -hex 32; SECRET, keep a copy in the password manager>
+   ```
+6. **Seed the session.** Log in to the dedicated account again (fresh token), copy the `auth-refresh-token` value, then locally:
+   ```bash
+   pbpaste | INTEGRATION_TOKEN_KEY=<same value as Vercel> node scripts/seed-axiom-session.mjs
+   ```
+   Paste the printed SQL (ciphertext only) into the SQL Editor; clear the clipboard; **close every Axiom tab without logging out** (logging out revokes the token; an open tab rotates it).
+7. **Verify.** Actions → `cron` → Run workflow → `import-callouts`: 200 and `job_runs` row `ok = true`. Link a test wallet that holds ≥ 10,000 $FADE in the Callouts section, post a callout on Axiom with that wallet, wait ≤ 15 min: a call with `source = 'axiom'` appears `open` (or `excluded` under $15K liquidity) in "Imported callouts" and the Fade Feed.
+
+**Never open the dedicated account in a browser after seeding.** Owner observation 2026-11-09: an open Axiom tab refreshes (and rotates) the token every ~1.5-2.5 min (00:08:17, 00:09:53, 00:12:31 GMT), which kills the server's stored session within minutes. Copy a token and close the whole browser profile within seconds, for the spike and for the seed alike.
+
+**Session lost** (job fails, `/api/stats.calloutsDegraded = true`): repeat step 6. No redeploy needed.
+**Rollback:** `CALLOUT_SOURCES=` (empty) + Redeploy. Imported calls keep settling normally. `delete from public.integration_sessions;` removes the stored session.
+
+## 4. Solana edition (2026-11-09)
+
+Decided by Bimo/owner on 2026-11-09. Code: branch `solana-migration` (owner commits and merges). Rollback to Robinhood = deploy the Robinhood branch with its old env and Supabase project.
+
+### 4.1 What the owner prepares (never in the repo)
+
+1. **New Supabase project.** SQL Editor, in order: `0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`, then `0004_solana_v2.sql` (PREFLIGHT and VERIFY queries in its header). Copy URL, anon key, service role key.
+2. **Helius** account: one mainnet RPC URL (and a devnet one for payout tests). The URL embeds the key → secret.
+3. **Stand-in token for staging:** any cheap SPL token you hold at least 10,000 of (e.g. a pump.fun coin). Its mint goes into `NEXT_PUBLIC_FADE_MINT` until the real $FADE CA exists. The CA box will show it, so keep the domain unannounced while it is set.
+4. **Devnet dispenser keypair** (only for the payout test, §4.4); never reuse it on mainnet.
+
+### 4.2 Staging on the production deployment (`thefademan.lol`, owner decision 2026-11-09)
+
+Vercel → Production env, then **Redeploy** (remove the Robinhood-only names: `CHAIN_*`, `NEXT_PUBLIC_CHAIN_ID`, `CHAIN_RPC_URL`, `NEXT_PUBLIC_FADE_TOKEN`, `DISPENSER_PRIVATE_KEY`, `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`, `AXIOM_*`, `INTEGRATION_TOKEN_KEY`):
+
+```
+NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY   (new project)
+NEXT_PUBLIC_APP_URL=https://thefademan.lol
+SOLANA_PROVIDER=helius
+NEXT_PUBLIC_SOLANA_CLUSTER=mainnet-beta
+HELIUS_RPC_URL=<mainnet Helius URL>
+NEXT_PUBLIC_FADE_MINT=<stand-in token mint>
+PAYOUT_MODE=dry_run
+PRICE_PROVIDER=dexscreener
+CALLOUT_SOURCES=helius
+TEST_RULES=1
+CRON_SECRET, SESSION_SECRET   (new values; update the GitHub secret FADEMAN_CRON_SECRET)
+NEWSLETTER_PROVIDER=noop
+```
+
+GitHub: `FADEMAN_APP_URL` must point at the same domain. Crons keep their schedule (settle 5 min, import 15 min, distribute 00:05/00:35, newsletter 00:30).
+
+**Seed `token_rules`** for the Call Desk (desk calls only; imported buys do not need the allowlist): `insert into public.token_rules (mint, symbol, allowed) values ('<mint>', 'SYMB', true);` for a few liquid Solana tokens (DexScreener pair ≥ $1K liquidity under TEST_RULES).
+
+**Verify (TEST_RULES: calls settle after 1h, 2 calls enter Today):**
+1. `/api/auth/session` → `{"address":null}`; `/api/stats` → `payoutMode: "dry_run"`, `testRules: true`. The Hall of Wrong shows `TEST RULES` and `DRY RUN`.
+2. Connect Phantom (or Solflare/Backpack) → Sign in: the message says "…with your Solana account" and `Cluster: mainnet-beta`.
+3. Call Desk: two calls on two allowed tokens → `open`.
+4. Fade your own callouts → Sign to link. Buy ≥ $25 of a liquid token from the same wallet → within ≤ 15 min (Actions → cron → `import-callouts`) a call with source `onchain` shows in "Imported callouts" and the Fade Feed.
+5. ~1h05 later: calls settled (right/wrong/void); with 2 settled calls the wallet appears in Hall of Wrong → Today; clicking the row lists its calls.
+6. Next 00:05 UTC (or Run workflow `distribute` after midnight): `daily_results` rows with `payout_status = dry_run`.
+
+### 4.3 Before launch (mandatory)
+
+- [ ] **Remove `TEST_RULES`** (the `TEST RULES` label must disappear).
+- [ ] Set `NEXT_PUBLIC_FADE_MINT` to the **real $FADE** mint.
+- [ ] Purge staging rows (FK order): `delete from public.daily_results; delete from public.calls; delete from public.auth_nonces; delete from public.rate_limits; delete from public.job_runs; delete from public.wallets; delete from public.token_rules;` then seed the real `token_rules`.
+- [ ] Redeploy and re-run §4.2 checks 1-2.
+
+### 4.4 Payout test on devnet (before any mainnet transfer)
+
+Local or a separate deployment: `SOLANA_PROVIDER=helius`, devnet `HELIUS_RPC_URL`, `NEXT_PUBLIC_SOLANA_CLUSTER=devnet`, `PRICE_PROVIDER=mock`, `PAYOUT_MODE=devnet`, a devnet SPL mint you created as `NEXT_PUBLIC_FADE_MINT`, the devnet dispenser key funded with devnet SOL and the token. Produce a snapshot (calls settled for ≥ 1 wallet), run `distribute`, then check on Solscan (devnet): a `sent` row becomes `confirmed`; a run during congestion re-broadcasts the **same** signature; a row whose blockhash expired becomes `failed/expired` and the 00:35 run sends a new transaction. Never two successful transfers for one row.
+
+### 4.5 Mainnet payouts
+
+After §4.3-4.4: new mainnet dispenser keypair holding a few days of pool + SOL for fees, `SOLANA_DISPENSER_PRIVATE_KEY`, `PAYOUT_MODE=mainnet` with a reduced `DAILY_POOL` first; confirm the first transfers on Solscan; then raise the pool.
+
+### 4.6 Known limits
+
+- **pump.fun import is dormant**: every pump.fun frontend API host answers a Cloudflare challenge to non-browser clients (checked 2026-11-09). Only enable `CALLOUT_SOURCES=pumpfun` (with `PUMPFUN_API_BASE`) after a server-side request returns JSON without any bypass.
+- **Helius budget:** each import run reads up to 25 signatures + their transactions per linked wallet every 15 min. Watch credits on the free plan as linked wallets grow.
+- Buys are detected from balance changes in transactions the wallet signed; transfers/airdrops from others never count; a buy must be worth ≥ `MIN_BUY_USD` ($25) at the DexScreener price.
