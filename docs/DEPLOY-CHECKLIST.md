@@ -38,7 +38,7 @@ One third-party aggregator lists the testnet as 46646; the official docs say 466
 | WalletConnect | WalletConnect Cloud project id (`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`), required for Robinhood Wallet (decision D7). Public value, created by the owner | Phase 4B |
 | RPC provider | **Decided 2026-11-06 for 4B:** the public `https://rpc.testnet.chain.robinhood.com` (Alchemy in Phase 5). One URL from env with limited retries; no fallback list. **Note:** from an Indonesian ISP connection the Robinhood RPC hostnames can be DNS-hijacked ("Internet Positif" block page certificate); the Vercel server is unaffected, but the owner's browser wallet needs a VPN or DNS-over-HTTPS (1.1.1.1 / 8.8.8.8) to add/switch to chain 46630 | Phase 4B |
 | CSP | Content-Security-Policy is not set (`next.config.ts`); needs nonce/hash tuning for the custom wallet modal, the WalletConnect relay (`wss://relay.walletconnect.com`) and three.js | Phase 5 |
-| Hosting | Vercel plan vs cron frequency (settle every 5 minutes); alternative `pg_cron` + `pg_net`. **[TERBUKA]** 2026-11-04: Vercel Hobby rejects any schedule more frequent than daily, so the real schedule is parked in `vercel.crons.backup.json` and `vercel.json` ships `"crons": []`. **Decided 2026-11-06 for 4B: GitHub Actions** (`.github/workflows/cron.yml`, repository secrets `FADEMAN_APP_URL` and `FADEMAN_CRON_SECRET`) calls the cron routes on the same schedule; `vercel.json` keeps `"crons": []`. GitHub schedules can lag a few minutes; acceptable on testnet, reconsider Vercel Pro / `pg_cron` for mainnet. Do not downgrade the schedule to daily: `SETTLE_MAX_ATTEMPTS` and the T+24 h settle assume a 5-minute cadence. The backup holds only `settle`, `distribute`, `newsletter` | Phase 4B |
+| Hosting | Vercel plan vs cron frequency (settle every 5 minutes); alternative `pg_cron` + `pg_net`. **[TERBUKA]** 2026-11-04: Vercel Hobby rejects any schedule more frequent than daily, so the real schedule is parked in `vercel.crons.backup.json` and `vercel.json` ships `"crons": []`. **Decided 2026-11-06 for 4B: GitHub Actions** (`.github/workflows/cron.yml`, repository secrets `FADEMAN_APP_URL` and `FADEMAN_CRON_SECRET`) calls the cron routes on the same schedule; `vercel.json` keeps `"crons": []`. GitHub schedules can lag a few minutes; acceptable on testnet, reconsider Vercel Pro / `pg_cron` for mainnet. Do not downgrade the schedule to daily: `SETTLE_MAX_ATTEMPTS` and the T+24 h settle assume a 5-minute cadence. The backup holds only `settle`, `distribute`, `newsletter`. **Decided 2026-11-10: Supabase `pg_cron` + `pg_net`** (`supabase/ops/pg_cron_schedule.sql`, §4.2a): GitHub `schedule` fired 8 times in a day instead of ~16 per hour. `cron.yml` keeps only manual *Run workflow*. | Phase 4B |
 
 ## 1. Phase 4B — Robinhood Chain testnet
 
@@ -211,7 +211,24 @@ CRON_SECRET, SESSION_SECRET   (new values; update the GitHub secret FADEMAN_CRON
 NEWSLETTER_PROVIDER=noop
 ```
 
-GitHub: `FADEMAN_APP_URL` must point at the same domain. Crons keep their schedule (settle 5 min, import 15 min, distribute 00:05/00:35, newsletter 00:30, refresh-tokens 00:10).
+Scheduler: Supabase pg_cron (§4.2a) calls the crons on their schedule (settle 5 min, import 15 min, distribute 00:05/00:35, newsletter 00:30, refresh-tokens 00:10). The Vault secret `fademan_app_url` must be this domain and `fademan_cron_secret` = `CRON_SECRET`. GitHub (manual runs only): `FADEMAN_APP_URL` points at the same domain, `FADEMAN_CRON_SECRET` = `CRON_SECRET`.
+
+### 4.2a Cron scheduler: Supabase pg_cron + pg_net (owner decision 2026-11-10)
+
+GitHub Actions `schedule` proved unreliable (8 scheduled runs in a day instead of ~16 per hour, gaps up to 4 hours): linked-wallet buys were dropped as `stale`, settle drifted past T+24h, and "Callout import is delayed" showed. The routes are unchanged; only the caller moves into the database. Everything below runs in Dashboard → SQL Editor (no Supabase CLI against the cloud project).
+
+1. **Vault** (Dashboard → Project Settings/Integrations → Vault → Add new secret), exact names:
+   - `fademan_app_url` = the deployment origin with `https://`, no trailing slash
+   - `fademan_cron_secret` = the same value as `CRON_SECRET` in Vercel
+2. **Run** `supabase/ops/pg_cron_schedule.sql` (enables `pg_cron` + `pg_net`, creates `fademan_ops.call_cron(job)`, schedules six `fademan-*` jobs in UTC). Safe to run again.
+3. **Verify right away:**
+   - `select fademan_ops.call_cron('settle');` then, a few seconds later, `select id, status_code, timed_out, error_msg, left(content, 300) from net._http_response order by id desc limit 5;` → `200` + settle JSON. `401` = Vault secret ≠ `CRON_SECRET`; 404/timeout = wrong `fademan_app_url`.
+   - `select jobname, schedule, active from cron.job where jobname like 'fademan-%';` → 6 rows, all active.
+4. **Verify after ~30 min:** `select job, ok, started_at from public.job_runs order by started_at desc limit 20;` → `settle` about every 5 min and `import-callouts` about every 15 min; the "Callout import is delayed" banner is gone. After 00:40 UTC the next day: `distribute`, `refresh-tokens`, `newsletter` rows.
+5. **Then** push the new `.github/workflows/cron.yml` (no `schedule`, manual *Run workflow* only). Until then both run; that is safe (every route is idempotent) but doubles the calls.
+6. **Rollback:** `select cron.unschedule(jobname) from cron.job where jobname like 'fademan-%';` and run the GitHub workflow manually (or restore its `schedule` block) meanwhile. Full rollback block at the bottom of the SQL file.
+
+Not tested on a local Supabase (no Docker on the dev machine, 2026-11-10); first execution is on the cloud project.
 
 **Seed `token_rules`** for the Call Desk (desk calls only; imported buys do not need the allowlist): `insert into public.token_rules (mint, symbol, allowed) values ('<mint>', 'SYMB', true);` for a few liquid Solana tokens (DexScreener pair ≥ $1K liquidity under TEST_RULES).
 
@@ -226,7 +243,7 @@ GitHub: `FADEMAN_APP_URL` must point at the same domain. Crons keep their schedu
 1. `/api/auth/session` → `{"address":null}`; `/api/stats` → `payoutMode: "dry_run"`, `testRules: true`. The Hall of Wrong shows `TEST RULES` and `DRY RUN`.
 2. Connect Phantom (or Solflare/Backpack) → Sign in: the message says "…with your Solana account" and `Cluster: mainnet-beta`.
 3. Call Desk: two calls on two allowed tokens → `open`.
-4. Fade your own callouts → Sign to link. Buy ≥ $25 of a liquid token from the same wallet → within ≤ 15 min (Actions → cron → `import-callouts`) a call with source `onchain` shows in "Imported callouts" and the Fade Feed.
+4. Fade your own callouts → Sign to link. Buy ≥ $5 of a liquid token from the same wallet → within ≤ 15 min (pg_cron `fademan-import-callouts`; or Actions → cron → Run workflow `import-callouts`) a call with source `onchain` shows in "Imported callouts" and the Fade Feed.
 5. ~1h05 later: calls settled (right/wrong/void); with 2 settled calls the wallet appears in Hall of Wrong → Today; clicking the row lists its calls.
 6. Next 00:05 UTC (or Run workflow `distribute` after midnight): `daily_results` rows with `payout_status = dry_run`.
 
@@ -249,4 +266,4 @@ After §4.3-4.4: new mainnet dispenser keypair holding a few days of pool + SOL 
 
 - **pump.fun import is dormant**: every pump.fun frontend API host answers a Cloudflare challenge to non-browser clients (checked 2026-11-09). Only enable `CALLOUT_SOURCES=pumpfun` (with `PUMPFUN_API_BASE`) after a server-side request returns JSON without any bypass.
 - **Helius budget:** each import run reads up to 25 signatures + their transactions per linked wallet every 15 min. Watch credits on the free plan as linked wallets grow.
-- Buys are detected from balance changes in transactions the wallet signed; transfers/airdrops from others never count; a buy must be worth ≥ `MIN_BUY_USD` ($25) at the DexScreener price.
+- Buys are detected from balance changes in transactions the wallet signed; transfers/airdrops from others never count; a buy must be worth ≥ `MIN_BUY_USD` ($5) at the DexScreener price.

@@ -7,7 +7,7 @@ v0.5 · 2026-11-10 · Status: **DIEKSEKUSI di kode 2026-11-10** (Fase 0 + §5; J
 ## 1. Latar belakang
 
 - Brief: `token_rules` = *"Daftar token yang boleh di-call dan blocklist token tragedi. Dikelola admin."*; aturan R4 *"Hanya `token_rules.allowed = true`"* saat submit call; blocklist *"dikelola manual oleh tim, karena deteksi otomatis tidak bisa diandalkan"*. Pertanyaan terbuka **T5**: *"Daftar manual, ambang otomatis (likuiditas + umur token), atau gabungan keduanya?"*
-- Sekarang (edisi Solana, 2026-11-09): daftar diisi manual lewat SQL Editor. Impor transaksi beli **tidak** memakai daftar ini (hanya likuiditas, blocklist, ≥ $25).
+- Sekarang (edisi Solana, 2026-11-09): daftar diisi manual lewat SQL Editor. Impor transaksi beli **tidak** memakai daftar ini (hanya likuiditas, blocklist, ≥ $5).
 - Rencana ini menjawab T5 dengan **gabungan**: daftar diisi otomatis dari ambang, admin tetap bisa menambah manual, dan blocklist tetap manual dan selalu menang.
 
 ## 2. Cara kerja

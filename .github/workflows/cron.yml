@@ -1,8 +1,9 @@
-# FADEMAN cron runner (Phase 4B decision 2026-11-06: GitHub Actions instead of Vercel Pro / pg_cron).
+# FADEMAN manual cron runner.
+# Since 2026-11-10 the schedule lives in Supabase pg_cron + pg_net (supabase/ops/pg_cron_schedule.sql): GitHub
+# `schedule` fired only a handful of times a day instead of every 5/15 minutes. This workflow is kept for manual
+# runs only (Actions → cron → Run workflow), e.g. a backfill or while the pg_cron schedule is paused.
 # Calls the /api/cron/* routes of the deployed app with the shared secret. The routes verify CRON_SECRET
 # (timingSafeEqual) before doing any work; a wrong or missing secret is a 401 and nothing runs.
-# GitHub schedules can lag by several minutes under load; acceptable for the testnet. For mainnet reconsider
-# Vercel Pro or pg_cron (see docs/DEPLOY-CHECKLIST.md "Hosting").
 #
 # Repository secrets required (Settings → Secrets and variables → Actions):
 #   FADEMAN_APP_URL     e.g. https://fademan-one.vercel.app   (no trailing slash)
@@ -10,13 +11,6 @@
 name: cron
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"   # settle: every 5 minutes (T+24h settle; SETTLE_MAX_ATTEMPTS assumes this cadence)
-    - cron: "5 0 * * *"     # distribute: 00:05 UTC snapshot + payouts
-    - cron: "35 0 * * *"    # distribute: 00:35 UTC retry pass
-    - cron: "30 0 * * *"    # newsletter: 00:30 UTC
-    - cron: "*/15 * * * *"  # import-callouts: linked-wallet buys (Helius) + pump.fun callouts → UP calls (no-op while CALLOUT_SOURCES is empty)
-    - cron: "10 0 * * *"    # refresh-tokens: 00:10 UTC automatic Call Desk token list (no-op while TOKEN_LIST_SOURCES is empty)
   workflow_dispatch:
     inputs:
       job:
@@ -37,24 +31,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Pick the job for this schedule
+      - name: Pick the job
         id: pick
         env:
-          EVENT: ${{ github.event_name }}
-          SCHEDULE: ${{ github.event.schedule }}
           MANUAL: ${{ github.event.inputs.job }}
         run: |
-          if [ "$EVENT" = "workflow_dispatch" ]; then job="$MANUAL"
-          else
-            case "$SCHEDULE" in
-              "*/5 * * * *") job=settle ;;
-              "5 0 * * *"|"35 0 * * *") job=distribute ;;
-              "30 0 * * *") job=newsletter ;;
-              "*/15 * * * *") job=import-callouts ;;
-              "10 0 * * *") job=refresh-tokens ;;
-              *) echo "unknown schedule: $SCHEDULE" >&2; exit 1 ;;
-            esac
-          fi
+          case "$MANUAL" in
+            settle|distribute|newsletter|import-callouts|refresh-tokens) job="$MANUAL" ;;
+            *) echo "unknown job: $MANUAL" >&2; exit 1 ;;
+          esac
           echo "job=$job" >> "$GITHUB_OUTPUT"
       - name: Call /api/cron/${{ steps.pick.outputs.job }}
         env:

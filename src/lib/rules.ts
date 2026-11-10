@@ -84,14 +84,19 @@ export const IMPORT_MAX_LAG_MIN = 60;
 /** /api/stats flags the import as degraded when no successful run happened for this long. [ASUMSI] */
 export const IMPORT_DEGRADED_AFTER_MIN = 60;
 
-/** A buy from a linked wallet counts as an UP call only from this USD value (anti-farming, owner decision 2026-11-09). TODO(decision): T3 */
-export const MIN_BUY_USD = 25;
+/** A buy from a linked wallet counts as an UP call only from this USD value: filters dust/bot swaps that would eat the 5 daily calls (owner: $25 on 2026-11-09, lowered to $5 on 2026-11-10). TODO(decision): T3 */
+export const MIN_BUY_USD = 5;
 
 /**
  * Fast test rules (TEST_RULES=1, owner decision 2026-11-09): only while PAYOUT_MODE=dry_run (env.ts), shown as
  * "Test rules" in the Hall of Wrong, and removed before launch (DEPLOY-CHECKLIST). Production rules are untouched.
  */
-export const TEST_RULE_VALUES = { callWindowHours: 1, tokenCooldownHours: 1, minLiquidityUsd: 1_000, minSettledToday: 2 } as const;
+export const TEST_RULE_VALUES = {
+  callWindowHours: 1,
+  tokenCooldownHours: 1,
+  minLiquidityUsd: 1_000,
+  minSettledToday: 2,
+} as const;
 
 export interface EffectiveRules {
   callWindowHours: number;
@@ -104,7 +109,13 @@ export interface EffectiveRules {
 /** The numbers the server applies right now. Pure. */
 export function effectiveRules(testRules: boolean): EffectiveRules {
   if (!testRules) {
-    return { callWindowHours: CALL_WINDOW_HOURS, tokenCooldownHours: TOKEN_COOLDOWN_HOURS, minLiquidityUsd: MIN_LIQUIDITY_USD, minSettled: { ...MIN_SETTLED }, testRules: false };
+    return {
+      callWindowHours: CALL_WINDOW_HOURS,
+      tokenCooldownHours: TOKEN_COOLDOWN_HOURS,
+      minLiquidityUsd: MIN_LIQUIDITY_USD,
+      minSettled: { ...MIN_SETTLED },
+      testRules: false,
+    };
   }
   return {
     callWindowHours: TEST_RULE_VALUES.callWindowHours,

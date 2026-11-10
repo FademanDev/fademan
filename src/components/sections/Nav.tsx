@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BRAND_NAME, TOKEN_SYMBOL } from "@/lib/brand";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { Tape } from "@/components/sections/Tape";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { useCountdown } from "@/hooks/useCountdown";
 
 const LINKS = [
@@ -27,6 +28,7 @@ export function Nav() {
       <nav className="top" aria-label="Primary">
         <div className="wrap in">
           <a className="brand" href="#top" aria-label={`${BRAND_NAME} home`}>
+            <BrandMark size="nav" />
             <span className="brand-name">{BRAND_NAME}</span>
             <span className="brand-tick">{TOKEN_SYMBOL}</span>
           </a>

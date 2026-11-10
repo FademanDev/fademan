@@ -309,3 +309,33 @@ Owner: restyle the whole site to `fademan-v2.html` (animations, scroll effects, 
 **Results:** `npm run lint` 0 errors (1 pre-existing warning: unused `VoxelParticles` import) · `npx tsc --noEmit` clean · `npm run build` OK · 166 tests pass.
 
 **Next (owner):** deploy to staging and click through sign-in → lock call → link/unlink → newsletter with a real wallet; review copy of the new "Why hold" / "Trust" sections (v2 text, numbers from `rules.ts`).
+
+## 2026-11-10 · VoxelParticles particle set = voxel-particles-v2.html
+
+Owner: make `src/components/ui/VoxelParticles.tsx` show the same particles as `voxel-particles-v2.html`; keep it commented out in `layout.tsx`. Ported the weighted ITEMS list (19 pills, 6 stamps, 2 candlesticks, 15 emoji), sprite sizes, count 26 / mobile 50%, dpr ≤ 1.5, alpha/scale/tilt per kind. Colours from theme tokens (no hex), hidden tab stops the loop, reduced motion renders nothing (§7.3). Checked by uncommenting briefly in dev + headless Chrome screenshot, then commented again. lint 0 errors (1 pre-existing warning) · tsc clean · build OK · 166 tests pass.
+
+## 2026-11-10 · Cron scheduler moved to Supabase pg_cron + pg_net
+
+Why: GitHub Actions `schedule` fired 8 times in a day instead of ~16 per hour (gaps up to 4 hours). Linked-wallet buys were dropped as `stale` (> `IMPORT_MAX_LAG_MIN`), settle drifted past T+24h, and the Callouts section showed "Callout import is delayed" although the last `import-callouts` run was `ok` (Helius, fetched 0). Owner chose pg_cron + pg_net (ADR-22).
+
+**Built:**
+- `supabase/ops/pg_cron_schedule.sql` (not a migration; owner runs it in SQL Editor; no URL/secret in the file): enables `pg_cron` + `pg_net`, private schema `fademan_ops`, `call_cron(job)` (security definer, job whitelist, Vault secrets `fademan_app_url` + `fademan_cron_secret`, no fallback, `net.http_post` with `x-cron-secret`, timeout 120 s, EXECUTE revoked from anon/authenticated), six `fademan-*` schedules (same cadence as before, UTC), verify + rollback blocks.
+- `.github/workflows/cron.yml`: `schedule` removed, manual *Run workflow* only (job whitelist).
+- Routes, `cron-auth.ts`, `job_runs` unchanged (already accept `x-cron-secret` and POST).
+
+**Docs:** ARCHITECTURE (§1 diagram, §2 tree + folder roles, §4 `job_runs`, §5.2 item 5, ADR-22), DEPLOY-CHECKLIST (§0 Hosting, §4.2, new §4.2a, §4.2 verify step 4), CLAUDE.md status.
+
+**Not tested:** no Docker on this machine, so the SQL has not run on a local Supabase; first run is on the cloud project.
+
+**Results:** `npm run lint` clean · `npx tsc --noEmit` clean · `npm run build` OK · 166 tests pass.
+
+**Next (owner):** Vault secrets → run the SQL file → `select fademan_ops.call_cron('settle')` + `net._http_response` = 200 → after ~30 min `job_runs` shows settle every ~5 min / import every ~15 min → then push the new `cron.yml` (DEPLOY-CHECKLIST §4.2a).
+
+## 2026-11-10 · MIN_BUY_USD lowered to $5
+Owner changed `MIN_BUY_USD` from $25 to $5 in `src/lib/rules.ts` (the $25 was my proposal, not the brief; free desk calls make it weak as anti-farming, its real job is filtering dust/bot swaps that would use up the 5 daily calls). Active docs synced (CLAUDE.md, PRD, ARCHITECTURE, USER_FLOWS, DESIGN_SYSTEM, DEPLOY-CHECKLIST, PLAN-AUTO-TOKEN-LIST).
+
+
+## 2026-11-10 · Logo FADEMAN dipasang
+Owner memberi `fademanlogo.png` (1254×1254, latar solid). `BrandMark` baru dipasang di Nav, Loader, Footer (owner mengizinkan footer untuk ikon ini); turunan sips: `public/assets/brand/fademan-logo.png` 256, `src/app/icon.png` 512, `apple-icon.png` 180, `opengraph-image.png` + `twitter-image.png` 630 (±370 KB); `src/app/icon.svg` (huruf F sementara) dihapus. Transparan tidak perlu: ikon tampil sebagai tile bulat dengan garis tipis. Nav: link `nowrap`, chip "Next drop" mulai ≥ 1280px (logo menambah lebar brand dan link sempat patah baris).
+
+**Hasil:** `npm run lint` bersih · `npx tsc --noEmit` bersih · `npm run build` OK (4 route gambar statis) · 166 test lulus · screenshot headless 1440/1180/1024/390: ikon tampil di Nav, Loader, Footer; `<head>` memuat satu `rel="icon"`, `apple-touch-icon`, `og:image`, `twitter:image`; tanpa overflow horizontal.

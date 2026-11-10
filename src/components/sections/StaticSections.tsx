@@ -5,6 +5,7 @@ import { Mascot } from "@/components/mascot/Mascot";
 import { ALT } from "@/components/mascot/poses";
 import { CastGrid } from "@/components/sections/CastGrid";
 import { NewsletterForm } from "@/components/sections/NewsletterForm";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Reveal, RevealGroup } from "@/components/ui/Reveal";
 import { revealIndex } from "@/lib/motion";
 import {
@@ -172,6 +173,7 @@ export function Footer() {
       <Reveal className="foot-grid">
         <div className="foot-brand">
           <a className="brand" href="#top">
+            <BrandMark size="footer" />
             <span className="brand-name">{BRAND_NAME}</span>
             <span className="brand-tick">{TOKEN_SYMBOL}</span>
           </a>

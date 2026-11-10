@@ -1,5 +1,0 @@
-<!-- TODO(asset): temporary FADEMAN favicon (brass "F" on felt). Replace with the final brand mark. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="12" fill="#0f2620"/>
-  <text x="32" y="46" text-anchor="middle" font-family="Georgia, 'Bodoni 72', serif" font-size="42" fill="#c9a45c">F</text>
-</svg>

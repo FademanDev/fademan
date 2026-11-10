@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Mascot2D } from "@/components/mascot/Mascot2D";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { BRAND_NAME, TOKEN_SYMBOL } from "@/lib/brand";
 import { gsap, prefersReducedMotion } from "@/lib/client/gsap";
 import { loaderActive, playIntro } from "@/lib/client/intro";
@@ -269,6 +270,7 @@ export function Loader() {
     <div id="loader" ref={rootRef} role="status" aria-live="polite" aria-label={`Loading ${BRAND_NAME}`}>
       <div className="ld-inner" ref={innerRef}>
         <div className="ld-brand">
+          <BrandMark size="loader" />
           <span className="brand-name">{BRAND_NAME}</span>
           <span className="brand-tick">{TOKEN_SYMBOL}</span>
         </div>
