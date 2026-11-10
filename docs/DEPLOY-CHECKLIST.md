@@ -27,13 +27,13 @@ One third-party aggregator lists the testnet as 46646; the official docs say 466
 | ID | Decision | Needed by |
 |---|---|---|
 | T1 | Ticker: `$FADE` vs `$FADEMAN` / `$WRONG` (`src/lib/brand.ts` `TOKEN_SYMBOL`) | Phase 5 (copy) |
-| T2 | ERC-20 $FADE contract address on Robinhood Chain; who deploys it and how (Pons / standard deploy); fate of old $REKT and Solana $FADE holders (`NEXT_PUBLIC_FADE_TOKEN`) | Phase 4B (owner-deployed test token), Phase 5 (real token) |
+| T2 | ERC-20 $FADE contract address on Robinhood Chain; who deploys it and how (Pons / standard deploy); fate of old-token and Solana $FADE holders (`NEXT_PUBLIC_FADE_TOKEN`) | Phase 4B (owner-deployed test token), Phase 5 (real token) |
 | T3 | Numbers: min hold 10,000, pool 5,000,000, shares 25/18/…/4, min liquidity $15K, void ±0.5% (`src/lib/rules.ts`) | Phase 4B |
 | T4 | **Closed 2026-11-06:** DexScreener (`PRICE_PROVIDER=dexscreener`, no key). Chain slug `robinhood` **verified** the same day against live pairs. Testnet tokens are not indexed → `PRICE_PROVIDER=mock` is allowed while `PAYOUT_MODE=testnet` (owner decision, see 1.2) | — |
 | T5 | Allowlist policy for `token_rules` (manual / automatic / both) and the initial list, keyed by 0x contract address | Phase 4B |
 | T6 | **Closed 2026-11-06:** F6 pump.fun import removed entirely; no import test exists | — |
 | T7 | Newsletter provider (`NEWSLETTER_PROVIDER`; only Buttondown is implemented) | Phase 5 |
-| T8 | Domain; fate of `rektfabel.xyz` (`NEXT_PUBLIC_APP_URL`, sign-in message URI) | Phase 4B (preview domain), Phase 5 |
+| T8 | Domain; fate of the old domain (`NEXT_PUBLIC_APP_URL`, sign-in message URI) | Phase 4B (preview domain), Phase 5 |
 | T9 | Owner of the tragedy blocklist and the sybil review before the first payout | Phase 5 |
 | WalletConnect | WalletConnect Cloud project id (`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`), required for Robinhood Wallet (decision D7). Public value, created by the owner | Phase 4B |
 | RPC provider | **Decided 2026-11-06 for 4B:** the public `https://rpc.testnet.chain.robinhood.com` (Alchemy in Phase 5). One URL from env with limited retries; no fallback list. **Note:** from an Indonesian ISP connection the Robinhood RPC hostnames can be DNS-hijacked ("Internet Positif" block page certificate); the Vercel server is unaffected, but the owner's browser wallet needs a VPN or DNS-over-HTTPS (1.1.1.1 / 8.8.8.8) to add/switch to chain 46630 | Phase 4B |

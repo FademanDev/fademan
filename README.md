@@ -1,80 +1,271 @@
-# FADEMAN
+<p align="center">
+  <img src="public/assets/brand/fademan-logo.png" width="128" height="128" alt="FADEMAN logo">
+</p>
 
-A 24-hour prediction arena on **Robinhood Chain** (EVM, Arbitrum Orbit L2; chain switched from Solana on 2026-11-06). Holders of the $FADE ERC-20 log their own UP/DOWN **calls** on listed tokens. The backend **settles** every call at T+24h on market cap, keeps a **Wrong Score**, and the ten wallets with the highest **wrong rate** each UTC day split the daily airdrop. Everyone else gets a live list of who to fade.
+<h1 align="center">FADEMAN</h1>
 
-This repository replaces the former REKT FABEL codebase. Mechanics, data model, API and security rules come from `docs/FADEMAN-Dev-Brief.md` (read its 2026-11-06 addendum first); the five project documents in the root are the detailed plan.
+<p align="center">
+  <strong>The 24-hour prediction arena where being wrong pays.</strong><br>
+  Log a call. Wait 24 hours. The wallets that miss the most split the daily $FADE airdrop.
+</p>
+
+<p align="center">
+  Next.js 16 · React 19 · Tailwind 4 · Supabase · Solana
+</p>
+
+---
+
+## Contents
+
+- [What it is](#what-it-is)
+- [How a call works](#how-a-call-works)
+- [Game rules](#game-rules)
+- [Stack](#stack)
+- [Project structure](#project-structure)
+- [Getting started](#getting-started)
+- [Environment](#environment)
+- [API](#api)
+- [Cron jobs](#cron-jobs)
+- [Database](#database)
+- [Payouts](#payouts)
+- [Frontend and mascot](#frontend-and-mascot)
+- [Security](#security)
+- [Status](#status)
+- [Documents](#documents)
+- [Disclaimer](#disclaimer)
+
+## What it is
+
+FADEMAN is a prediction arena on **Solana**. Holders of **$FADE** (SPL token) log **calls**: UP or DOWN on a listed token, with a confidence level and a short thesis. A wallet can also be **linked**, and its on-chain buys are then imported as UP calls automatically.
+
+Every call **settles** 24 hours later on market cap. The backend keeps a **Wrong Score** for every wallet, ranks wallets in the **Hall of Wrong**, and each UTC day the ten wallets with the highest **wrong rate** split the daily $FADE airdrop. Everyone else gets a live list of who to fade.
+
+## How a call works
+
+```
+Sign in (wallet signature) ──► Call Desk: token + UP/DOWN + confidence + thesis
+                                   │  server checks hold, daily limit, cooldown, liquidity
+                                   ▼
+                     call stored with market cap at T+0 (status: open)
+                                   │  cron settle, T+24h
+                                   ▼
+             right / wrong / void (move under threshold) / excluded / disqualified
+                                   │  cron distribute, 00:05 UTC
+                                   ▼
+       top 10 wrong rate of the day ──► daily $FADE pool split by rank
+```
+
+Linked wallets: buys of at least `MIN_BUY_USD` (USD value at purchase) found through Helius are imported every 15 minutes as UP calls with `source = 'onchain'`.
+
+## Game rules
+
+All numbers live in [`src/lib/rules.ts`](src/lib/rules.ts) and nowhere else. Values marked `TODO(decision): T3` there are still proposals.
+
+| Rule | Value |
+|---|---|
+| Minimum $FADE held to call (and at settlement) | 10,000 |
+| Calls per wallet per UTC day (all sources) | 5 |
+| Cooldown per token | 24 h |
+| Settlement window | 24 h after the call |
+| Minimum liquidity at call time | $15,000 (below → `excluded`) |
+| Void threshold | move under 0.5% → `void` |
+| Settled calls needed to rank | 5 today · 25 week · 100 all time |
+| Daily airdrop pool | 5,000,000 $FADE |
+| Pool shares, rank 1-10 | 25 · 18 · 13 · 10 · 8 · 7 · 6 · 5 · 4 · 4 % |
+| Minimum buy imported from a linked wallet | $5 |
+
+**Wrong Score** = `min(100, round(wrong_rate × 90 + min(settled, 50) / 5))`, where `wrong_rate = wrong / (wrong + right)` ([`src/lib/score.ts`](src/lib/score.ts)).
+
+`TEST_RULES=1` swaps in fast staging values (1 h settlement, 1 h cooldown, $1K liquidity, 2 calls to rank) and shows a `TEST RULES` label. It is only accepted while `PAYOUT_MODE=dry_run` and must be removed before launch.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 16.2 (App Router, Turbopack), React 19.2, TypeScript strict |
+| Styling | Tailwind 4 (`@theme` tokens in `src/app/globals.css`), fonts via `next/font` (Gloock, Hanken Grotesk, JetBrains Mono) |
+| Data | Supabase: Postgres + RLS + Realtime (read-only in the browser) |
+| Chain | `@solana/web3.js`, `@solana/spl-token` (classic SPL + Token-2022), `@solana/wallet-adapter-*` (Phantom, Solflare, Backpack and any Wallet Standard wallet) |
+| Auth | Sign-In With Solana message, ed25519 verified on the server (`tweetnacl` + `bs58`), httpOnly session cookie |
+| Market data | DexScreener (market cap, liquidity), Helius RPC (balances, mint decimals, linked-wallet history, payouts) |
+| Motion | CSS-first scroll motion, `gsap` (core) + `canvas-confetti` for the v2 UI, all off under `prefers-reduced-motion` |
+| 3D | `three` + `@react-three/fiber` + `@react-three/drei`, **only** for the mascot, with a mandatory 2D fallback |
+| Tests | Vitest |
+
+## Project structure
+
+```
+src/
+  app/                 routes, layout, global CSS; api/**/route.ts
+  components/
+    sections/          one component per landing section (Hero, CallDesk, HallOfWrong, FadeFeed, ...)
+    ui/                BrandMark, Loader, Reveal, CountUp, EmptyState, Fab, ...
+    mascot/            2D/3D mascot, capability detection, GLB scene
+    wallet/            wallet providers, ConnectButton, session context
+  hooks/
+  lib/                 pure logic (rules, score, settle, ranking, distribution, payout) + server adapters
+    auth/ chain/ price/ callouts/ tokens/ newsletter/ supabase/ client/
+  types/
+supabase/
+  migrations/          0001-0005, applied in order
+  ops/                 pg_cron_schedule.sql (scheduler, not a migration)
+tests/                 vitest suites + fixtures
+public/assets/         brand logo, mascot WebP (2d/) and GLB manifest (3d/)
+```
+
+## Getting started
+
+Requirements: Node.js 20.9+ (the Next.js 16 minimum) and npm.
+
+```bash
+npm install
+cp .env.example .env.local   # then fill it in, see Environment
+npm run dev                  # http://localhost:3000
+```
+
+For a fully local run without RPC or market data, use the mock providers:
+
+```
+SOLANA_PROVIDER=mock
+PRICE_PROVIDER=mock
+CALLOUT_SOURCES=mock
+PAYOUT_MODE=dry_run
+NEXT_PUBLIC_SOLANA_CLUSTER=devnet
+```
+
+`npm run dev` starts even when variables are missing: it logs which names are absent, every `/api/*` route answers 500 and the sections show their empty states. `npm run start` refuses to start until the environment is complete and consistent.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build (no runtime secrets needed) |
+| `npm run start` | Production server (mock providers are refused) |
+| `npm run lint` | ESLint, including the "no `process.env` outside the env modules" rule |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run test` | Vitest unit tests (pure logic, env guards, payout state machine) |
+
+## Environment
+
+Every variable is read through [`src/lib/env.ts`](src/lib/env.ts) (server) or [`src/lib/public-env.ts`](src/lib/public-env.ts) (`NEXT_PUBLIC_*` only). There are **no fallback values in code**; `src/instrumentation.ts` validates the environment when the server starts and reports variable names only, never values. See [`.env.example`](.env.example) for comments on each one.
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase project, browser Realtime (read-only, RLS) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only database writes |
+| `NEXT_PUBLIC_APP_URL` | Public origin: sign-in message domain/URI, share links, Origin guard |
+| `SOLANA_PROVIDER` | `mock` or `helius` |
+| `NEXT_PUBLIC_SOLANA_CLUSTER` | `mainnet-beta` or `devnet` |
+| `HELIUS_RPC_URL` | Helius RPC (secret, embeds the API key) |
+| `NEXT_PUBLIC_FADE_MINT` | $FADE mint; empty before launch (desk closed, "Contract address to be announced at launch") |
+| `SOLANA_DISPENSER_PRIVATE_KEY` | Payout keypair (secret, devnet/mainnet payouts only) |
+| `PAYOUT_MODE` | `dry_run`, `devnet` or `mainnet` |
+| `PRICE_PROVIDER` | `mock` or `dexscreener` |
+| `CALLOUT_SOURCES` | Comma list: `helius`, `pumpfun` (dormant), `mock` (local only); empty = off |
+| `PUMPFUN_API_BASE` | Required only with `pumpfun` |
+| `TOKEN_LIST_SOURCES` | Automatic Call Desk list: `dexscreener`, `activity`; empty = manual |
+| `TEST_RULES` | `1` = fast staging rules (dry_run only) |
+| `CRON_SECRET` | Shared secret for `/api/cron/*` |
+| `SESSION_SECRET` | HMAC key for the session cookie |
+| `NEWSLETTER_PROVIDER`, `NEWSLETTER_API_KEY` | `noop`, `buttondown`, `beehiiv` or `mailchimp` |
+
+Consistency rules enforced at start-up: mock providers are refused in production (except `PRICE_PROVIDER=mock` with `PAYOUT_MODE=devnet`); any `PAYOUT_MODE` other than `dry_run` needs `SOLANA_PROVIDER=helius`, a mint and a dispenser key; `devnet` ⇔ cluster `devnet`, `mainnet` ⇔ cluster `mainnet-beta`; `TEST_RULES` only with `dry_run`.
+
+Never commit `.env.local`. In production the environment is managed in the Vercel project.
+
+## API
+
+Route handlers live in `src/app/api/**`. Errors are always `{ "error": { "code": "...", "message": "..." } }`. State-changing routes check the request `Origin` first, then the session cookie. The client never sends prices, balances or results.
+
+| Route | Methods | Purpose |
+|---|---|---|
+| `/api/auth/nonce` | POST | Single-use nonce (10 min, purpose `login` or `link_pumpfun`) |
+| `/api/auth/verify` | POST | Verify the signed message, open a session |
+| `/api/auth/session` | GET | Current session |
+| `/api/auth/logout` | POST | Close the session |
+| `/api/calls` | GET, POST | List calls / log a call (`mint`, `direction`, `confidence`, `thesis` only) |
+| `/api/callouts/link` | GET, POST, DELETE | Linked-wallet status, link, unlink |
+| `/api/tokens` | GET | Call Desk token list |
+| `/api/score` | GET | Wrong Score for a wallet |
+| `/api/leaderboard` | GET | Hall of Wrong (today / week / all time) |
+| `/api/stats` | GET | Stats bar figures |
+| `/api/newsletter` | POST | The Daily Fade signup |
+
+## Cron jobs
+
+Every `/api/cron/*` route checks `CRON_SECRET` (`Authorization: Bearer` or `x-cron-secret`, constant-time compare) before touching the database, RPC or anything else.
+
+| Job | Schedule (UTC) | Does |
+|---|---|---|
+| `settle` | every 5 min | Settles calls past T+24h |
+| `import-callouts` | every 15 min | Imports linked-wallet buys as UP calls |
+| `distribute` | 00:05 (+ retry 00:35) | Ranks yesterday and pays the top 10 |
+| `refresh-tokens` | 00:10 | Rebuilds the automatic Call Desk list |
+| `newsletter` | 00:30 | Sends The Daily Fade |
+
+The schedule runs on Supabase `pg_cron` + `pg_net`, defined in [`supabase/ops/pg_cron_schedule.sql`](supabase/ops/pg_cron_schedule.sql) (app URL and secret stored in Supabase Vault). It is run once by the project owner in the SQL Editor and is deliberately not a migration. The GitHub Actions workflow `.github/workflows/cron.yml` remains for manual runs. Locally:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/settle
+```
+
+## Database
+
+Migrations live in `supabase/migrations/` and are applied in order:
+
+1. `0001_fademan_init.sql`: tables, enums, RLS
+2. `0002_revoke_function_execute.sql`
+3. `0003_revoke_wrong_score_public.sql`
+4. `0004_solana_v2.sql`: Solana edition (base58 addresses, case-sensitive)
+5. `0005_auto_token_list.sql`: `token_rules.managed` (manual / auto)
+
+Every table has RLS; writes go through the service role only, and `blocked` tokens are filtered on the server and in the Realtime policy. Test migrations on a local instance (`npx supabase start`, then `npx supabase db reset`; needs Docker). Rule numbers are never stored in SQL: the app passes them from `src/lib/rules.ts`.
+
+## Payouts
+
+| `PAYOUT_MODE` | Behaviour |
+|---|---|
+| `dry_run` | Ranks and records the distribution, sends nothing |
+| `devnet` | Real SPL transfers on Solana devnet (testing) |
+| `mainnet` | Real transfers on mainnet-beta (after launch, small pool first) |
+
+Each payout is an SPL transfer (`createAssociatedTokenAccountIdempotent` + `transferChecked`, decimals read from the mint) from the dispenser keypair. Payouts are idempotent per `(day, address)` and **blockhash-bound**: the transaction is signed locally, stored as `sent` with its signature, raw bytes and `last_valid_block_height`, then broadcast. While the blockhash is valid only the same raw transaction is re-sent; a row becomes `expired` only once the chain is past `last_valid_block_height` and the signature is still unknown. States: `pending → sent → confirmed | failed (send | reverted | expired)`.
+
+## Frontend and mascot
+
+The page follows the FADEMAN v2 design: loader, sticky header with ticker tape, hero, stats bar, marquee, How it works, Call Desk, Fade your own callouts, Your Wrong Score, Hall of Wrong with the next distribution and podium, Fade Feed, Why hold $FADE, Trust the desk, House rules, The Desk, The Daily Fade, footer and a "Log a call" button. Colours, fonts and spacing are tokens in `src/app/globals.css`; see [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md).
+
+The mascot renders a WebP pose first (`public/assets/mascot/2d/`, ten poses) and switches to a 3D GLB scene only when the device can handle it and `public/assets/mascot/3d/manifest.json` lists the pose. `?mascot=2d` forces 2D. No GLB models ship yet, so the site runs fully on the 2D fallback. Spec: [`docs/MASCOT-3D-ASSET-SPEC.md`](docs/MASCOT-3D-ASSET-SPEC.md).
+
+`prefers-reduced-motion: reduce` turns every animation off, including 3D.
+
+## Security
+
+- No secrets, keys, mints, URLs or fallback values in code; ESLint rejects `process.env` outside the two env modules.
+- `SUPABASE_SERVICE_ROLE_KEY`, `HELIUS_RPC_URL`, `SOLANA_DISPENSER_PRIVATE_KEY`, `CRON_SECRET` and `SESSION_SECRET` are server-only and never logged; error text is redacted for long base58 strings, byte arrays, 64-hex values and JWTs.
+- Wallet signatures are verified on the server against a message the server rebuilds (domain + chain ID), with single-use nonces bound to their purpose.
+- Solana addresses and mints are case-sensitive: stored and compared exactly, never lowercased.
+- Structured JSON logs without secrets.
+
+## Status
+
+The Solana edition is complete in code: wallet sign-in, Call Desk, settlement, Hall of Wrong, linked-wallet buy import (Helius), automatic token list, blockhash-bound payouts, and `lint`, `typecheck`, `build` and tests pass. pump.fun callout import is built but dormant because pump.fun blocks server clients.
+
+Remaining before launch, tracked in [`docs/DEPLOY-CHECKLIST.md`](docs/DEPLOY-CHECKLIST.md) §4: apply migrations on the production Supabase project, verify Helius against real wallets, staging with `TEST_RULES`, a devnet payout cycle, then the $FADE launch and mainnet.
 
 ## Documents
 
 | File | Read when |
 |---|---|
-| `CLAUDE.md` | Working rules for this repo (phases, security rules, conventions) |
-| `docs/FADEMAN-Dev-Brief.md` | Source of truth for mechanics, data, API, anti-farming rules |
-| `PRD.md` | Features, acceptance criteria, game rules, NFRs, open questions T1-T9 |
-| `ARCHITECTURE.md` | Folder structure, schema + RLS, endpoints, cron, auth/settle/payout flows, env, 3D mascot |
-| `DESIGN_SYSTEM.md` | Tokens, components, sections, mascot catalogue, motion, copy rules, visual QA |
-| `USER_FLOWS.md` | Step-by-step flows, every rejection, empty states, canonical UI messages |
-| `docs/PROGRESS.md` | Chronological checkpoints per phase/block |
-
-## Stack
-
-Next.js 16 (App Router, Turbopack), React 19, Tailwind 4 (`@theme` tokens in `src/app/globals.css`), Supabase (Postgres + RLS + Realtime), `viem` (Robinhood Chain definitions, EIP-191 verification, ERC-20 reads and transfers), `wagmi` + `@tanstack/react-query` (wallets: EIP-6963 injected such as MetaMask and Phantom in EVM mode, WalletConnect for Robinhood Wallet) with a custom modal, DexScreener for market cap and liquidity.
-
-**3D exception.** The brief says "no 3D"; the project owner carved out one exception: the mascot. `three` + `@react-three/fiber` + `@react-three/drei` are used **only** in `src/components/mascot/`, loaded with `next/dynamic` when the section nears the viewport, with a mandatory 2D WebP fallback (no WebGL, `prefers-reduced-motion`, missing GLB, weak device). No GLB models exist yet; the site runs fully on the 2D fallback until they are added to `public/assets/mascot/3d/`.
-
-## Phases
-
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Cleanup + security (remove REKT, close the six brief findings, env validation, tooling guards) | done |
-| 2 | Backend, data, logic: migrations + RLS, wallet auth, Call Desk, settlement, score/ranking, dry-run distribution, newsletter, unit tests | done (Solana; migrations 0001-0003 verified on the owner's cloud project 2026-11-05) |
-| 3 | Frontend from the FADEMAN template, wallet, living mascot with 2D fallback, local QA, asset spec + deploy checklist docs | done (Solana) |
-| 4A | Code migration to Robinhood Chain (EVM): wagmi/viem wallet, EIP-191 sign-in, ERC-20 reads, DexScreener, nonce-bound payouts, migration 0004, pump.fun import removed | in progress (code done; 0004 + smoke pending the owner) |
-| 4B | Deploy to **Robinhood Chain Testnet** (chain id 46630) with real ERC-20 transfers; mock price allowed on testnet; crons via GitHub Actions | **unlocked 2026-11-06**, in progress |
-| 5 | Deploy to mainnet (chain id 4663) | **locked** |
-
-Through Phase 4A only `PAYOUT_MODE=dry_run` exists and the server never opens an RPC; chain and price sources are mocked (`CHAIN_PROVIDER=mock`, `PRICE_PROVIDER=mock`). Mock providers are refused when `NODE_ENV` or `VERCEL_ENV` is `production`, with one exception decided for Phase 4B: `PRICE_PROVIDER=mock` is accepted while `PAYOUT_MODE=testnet` because DexScreener does not index the testnet.
-
-## Commands
-
-```bash
-npm install
-npm run dev        # next dev   (needs .env.local, see below)
-npm run build      # next build (no runtime secrets needed)
-npm run start      # next start (production mode: mock providers are refused)
-npm run lint       # eslint, incl. the "no process.env fallback" rule
-npm run typecheck  # tsc --noEmit
-npm run test       # vitest unit tests for src/lib (pure logic, env guards, payout state machine)
-```
-
-## Environment
-
-Copy `.env.example` to `.env.local` and fill it in. Every variable is read through `src/lib/env.ts` (server) or `src/lib/public-env.ts` (`NEXT_PUBLIC_*` only). There are **no fallback values in code**: `src/instrumentation.ts` validates the environment when the server starts (names only are reported, never values). `next start` / production refuses to start if anything is missing or inconsistent. `next dev` only logs a `env.incomplete` warning and keeps serving, so the frontend can be viewed before Supabase and the secrets exist; every `/api/*` route answers 500 and the sections show their empty/error states until `.env.local` is complete. ESLint rejects `process.env.X || "..."` and any `process.env` read outside the two env modules.
-
-Never commit `.env.local`. The service-role key, RPC URL (may embed a provider key), dispenser private key, cron secret and session secret are server-only. `CHAIN_ID` and `NEXT_PUBLIC_CHAIN_ID` must be equal (46630 testnet, 4663 mainnet).
-
-## Security notes
-
-- The previous (REKT) codebase had an RPC provider key hardcoded in a public repo. Rotate it at the provider; deleting the file does not remove it from git history.
-- Payouts are nonce-bound (ADR-15): the signed raw transaction is persisted before it is broadcast and re-broadcast verbatim on timeout, so a slow transaction is never paid twice; `timeout` and `nonce_conflict` rows need manual review.
-- `.claude/settings.json` denies git, Solana CLI (legacy), Supabase cloud commands and reading `.env*` files for Claude Code sessions. It is an extra layer, not a security boundary: it matches command text only.
-- Supabase migrations live in `supabase/migrations`. They are tested on a local Supabase instance (Docker) only; nothing is pushed to a cloud project from a dev session.
-
-## API and cron
-
-Route handlers live in `src/app/api/**`. Error responses are `{ error: { code, message } }`. Every state-changing route checks the request `Origin` first, then the session cookie; every `/api/cron/*` route checks `CRON_SECRET` (`Authorization: Bearer` or `x-cron-secret`) before any work. The cron schedule lives in `vercel.crons.backup.json`; `vercel.json` ships an empty `crons` list because Vercel Hobby only allows daily jobs (see `docs/DEPLOY-CHECKLIST.md`, Hosting). Since Phase 4B the schedule runs from GitHub Actions (`.github/workflows/cron.yml`, repository secrets `FADEMAN_APP_URL` and `FADEMAN_CRON_SECRET`); locally run a cron with `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/settle`.
-
-The Supabase schema is `supabase/migrations/` (`0001_fademan_init.sql`, `0002_revoke_function_execute.sql`, `0003_revoke_wrong_score_public.sql`, `0004_robinhood_chain.sql`; apply in order; 0004 requires empty tables). Test it on a local instance (`npx supabase start` then `npx supabase db reset`, needs Docker) or, when the owner provides a project, by pasting each file into the Dashboard SQL Editor; never `supabase link`/`db push` from a dev session. Rule numbers are never stored in SQL; the app passes them from `src/lib/rules.ts`.
-
-## Frontend notes
-
-Sections are one component each in `src/components/sections/`; copy is verbatim from the template (with the owner's 2026-11-06 substitution "Solana" → "Robinhood Chain") and rule numbers interpolated from `src/lib/rules.ts`. Template CSS is ported class-for-class to `src/app/components.css` on top of the `@theme` tokens. The wallet modal is a custom component (`src/components/wallet/WalletModal.tsx`, styles `.wallet-*` in `components.css`) listing EIP-6963 wallets and WalletConnect; `ConnectButton` shows Connect wallet → Switch network → Sign in → `0xd8dA…6045`.
-
-Mascots: `<Mascot pose size live state>` renders the WebP first (with a CSS perspective rig: pointer tilt, stacked depth, masked gloss, floating chips, floor shadow), then crossfades to a GLB scene only when the device is capable and `public/assets/mascot/3d/manifest.json` lists the pose. `?mascot=2d` forces 2D, `?mascot=placeholder` shows the procedural pipeline-check rig, and `prefers-reduced-motion` turns every animation off. See `docs/MASCOT-3D-ASSET-SPEC.md`.
-
-## Assets
-
-`public/assets/mascot/2d/*.webp` are the ten mascot poses copied from the FADEMAN landing template (`template-fademan/`, which is read-only). `public/assets/mascot/3d/manifest.json` lists which GLB poses exist (none yet; see `docs/MASCOT-3D-ASSET-SPEC.md`, written in Phase 3). `src/app/icon.svg` is a temporary favicon (`TODO(asset)`).
+| [`docs/FADEMAN-Dev-Brief.md`](docs/FADEMAN-Dev-Brief.md) | Source of truth for mechanics, data, API and anti-farming rules |
+| [`PRD.md`](PRD.md) | Features, acceptance criteria, game rules, NFRs, open questions T1-T9 |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Folder structure, schema + RLS, endpoints, cron, auth/settle/payout flows, env, ADRs |
+| [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) | Tokens, components, sections, mascot catalogue, motion, copy rules, visual QA |
+| [`USER_FLOWS.md`](USER_FLOWS.md) | Step-by-step flows, every rejection, empty states, canonical UI messages |
+| [`docs/DEPLOY-CHECKLIST.md`](docs/DEPLOY-CHECKLIST.md) | Rollout steps (§4 = Solana edition) |
+| [`docs/PROGRESS.md`](docs/PROGRESS.md) | Chronological checkpoints |
+| [`docs/MASCOT-3D-ASSET-SPEC.md`](docs/MASCOT-3D-ASSET-SPEC.md) | GLB contract for the 3D mascot |
+| [`docs/PLAN-AUTO-TOKEN-LIST.md`](docs/PLAN-AUTO-TOKEN-LIST.md) | Automatic Call Desk token list |
+| [`CLAUDE.md`](CLAUDE.md) | Working rules for this repo (conventions, security, phases) |
 
 ## Disclaimer
 
