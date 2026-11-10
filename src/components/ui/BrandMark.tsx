@@ -4,7 +4,7 @@
  */
 import Image from "next/image";
 
-const PX = { nav: 36, loader: 52, footer: 40 } as const;
+const PX = { nav: 46, loader: 52, footer: 56 } as const;
 
 export function BrandMark({ size = "nav" }: { size?: keyof typeof PX }) {
   const px = PX[size];

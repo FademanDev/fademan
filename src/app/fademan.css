@@ -384,9 +384,9 @@ nav.top .in {
   border-radius: 10px;
   border: 1px solid var(--color-line);
 }
-.brand-mark.nav { width: 36px; }
+.brand-mark.nav { width: 46px; }
 .brand-mark.loader { width: 52px; border-radius: 14px; }
-.brand-mark.footer { width: 40px; }
+.brand-mark.footer { width: 56px; border-radius: 12px; }
 .brand-name {
   font-family: var(--font-display);
   font-size: 26px;
@@ -403,7 +403,7 @@ nav.top .in {
 }
 .links {
   display: flex;
-  gap: 20px;
+  gap: 16px;
   font-size: 14px;
 }
 .links a {
@@ -2527,7 +2527,7 @@ tr.me td { box-shadow: inset 2px 0 0 var(--color-brass); }
 }
 @media (max-width: 480px) {
   nav.top .brand-tick { display: none; }
-  .brand-mark.nav { width: 32px; }
+  .brand-mark.nav { width: 40px; }
 }
 
 /* =====================================================================================================
