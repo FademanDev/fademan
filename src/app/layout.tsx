@@ -71,7 +71,7 @@ export default function RootLayout({
         {/* Scroll-motion boot: sets html[data-motion] before first paint (src/lib/motion-boot.ts, DESIGN_SYSTEM §7.3). */}
         <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT_SCRIPT }} />
         {/* Particle background behind the whole page (DESIGN_SYSTEM §6.2); off under reduced motion. */}
-        {/* <VoxelParticles /> */}
+        <VoxelParticles />
         {children}
       </body>
     </html>

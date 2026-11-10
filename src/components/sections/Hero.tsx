@@ -16,7 +16,8 @@ import { fmtNum } from "@/lib/format";
 import { getPublicEnv } from "@/lib/public-env";
 import { DAILY_POOL, SHARES_PCT } from "@/lib/rules";
 
-const STAGE_PARTS = ".mascot-stage .ring, .mascot-stage .ring2, .mascot-stage .glow";
+const STAGE_PARTS =
+  ".mascot-stage .ring, .mascot-stage .ring2, .mascot-stage .glow";
 
 export function Hero() {
   const { fadeMint: fadeToken } = getPublicEnv();
@@ -50,25 +51,90 @@ export function Hero() {
         ctx.add(() => {
           gsap.set("#hero-mascot", { opacity: 1 });
           if (hidden) {
-            if (header) gsap.to(header, { opacity: 1, duration: 0.6, ease: "power2.out", clearProps: "opacity" });
-            gsap.to(".hero-h1 .w", { yPercent: 0, duration: 1.1, stagger: 0.13, ease: "power4.out", delay: 0.05 });
-            gsap.to(".hero-in", { y: 0, opacity: 1, duration: 0.9, stagger: 0.1, ease: "power3.out", delay: 0.35 });
-            gsap.to(".sticker", { opacity: 1, duration: 0.7, stagger: 0.15, ease: "power2.out", delay: 0.7 });
+            if (header)
+              gsap.to(header, {
+                opacity: 1,
+                duration: 0.6,
+                ease: "power2.out",
+                clearProps: "opacity",
+              });
+            gsap.to(".hero-h1 .w", {
+              yPercent: 0,
+              duration: 1.1,
+              stagger: 0.13,
+              ease: "power4.out",
+              delay: 0.05,
+            });
+            gsap.to(".hero-in", {
+              y: 0,
+              opacity: 1,
+              duration: 0.9,
+              stagger: 0.1,
+              ease: "power3.out",
+              delay: 0.35,
+            });
+            gsap.to(".sticker", {
+              opacity: 1,
+              duration: 0.7,
+              stagger: 0.15,
+              ease: "power2.out",
+              delay: 0.7,
+            });
             if (landed) {
-              gsap.to(STAGE_PARTS, { opacity: 1, duration: 1, ease: "power2.out", stagger: 0.08, delay: 0.1 });
+              gsap.to(STAGE_PARTS, {
+                opacity: 1,
+                duration: 1,
+                ease: "power2.out",
+                stagger: 0.08,
+                delay: 0.1,
+              });
             } else {
               gsap.set(STAGE_PARTS, { opacity: 1 });
-              gsap.from(".mascot-stage", { scale: 0.85, opacity: 0, duration: 1.2, ease: "power3.out", delay: 0.3 });
+              gsap.from(".mascot-stage", {
+                scale: 0.85,
+                opacity: 0,
+                duration: 1.2,
+                ease: "power3.out",
+                delay: 0.3,
+              });
             }
           } else {
-            gsap.from(".hero-h1 .w", { yPercent: 115, duration: 1.1, stagger: 0.13, ease: "power4.out", delay: 0.1 });
-            gsap.from(".hero-in", { y: 24, opacity: 0, duration: 0.9, stagger: 0.1, ease: "power3.out", delay: 0.5 });
-            gsap.from(".mascot-stage", { scale: 0.85, opacity: 0, duration: 1.2, ease: "power3.out", delay: 0.3 });
-            gsap.from(".sticker", { opacity: 0, duration: 0.7, stagger: 0.15, ease: "power2.out", delay: 1 });
+            gsap.from(".hero-h1 .w", {
+              yPercent: 115,
+              duration: 1.1,
+              stagger: 0.13,
+              ease: "power4.out",
+              delay: 0.1,
+            });
+            gsap.from(".hero-in", {
+              y: 24,
+              opacity: 0,
+              duration: 0.9,
+              stagger: 0.1,
+              ease: "power3.out",
+              delay: 0.5,
+            });
+            gsap.from(".mascot-stage", {
+              scale: 0.85,
+              opacity: 0,
+              duration: 1.2,
+              ease: "power3.out",
+              delay: 0.3,
+            });
+            gsap.from(".sticker", {
+              opacity: 0,
+              duration: 0.7,
+              stagger: 0.15,
+              ease: "power2.out",
+              delay: 1,
+            });
           }
         });
       }
-      strikeTimer = window.setTimeout(() => strikeRef.current?.classList.add("drawn"), reduce ? 0 : 400);
+      strikeTimer = window.setTimeout(
+        () => strikeRef.current?.classList.add("drawn"),
+        reduce ? 0 : 400,
+      );
     });
     return () => {
       off();
@@ -83,11 +149,26 @@ export function Hero() {
     const hero = heroRef.current;
     const stage = stageRef.current;
     if (!hero || !stage || prefersReducedMotion() || isTouchOnly()) return;
-    const ry = gsap.quickTo(stage, "rotateY", { duration: 0.8, ease: "power2.out" });
-    const rx = gsap.quickTo(stage, "rotateX", { duration: 0.8, ease: "power2.out" });
-    const stickers = Array.from(stage.querySelectorAll<HTMLElement>(".sticker"));
-    const sa = stickers.map((el) => ({ x: gsap.quickTo(el, "x", { duration: 0.9 }), y: gsap.quickTo(el, "y", { duration: 0.9 }) }));
-    const sf: Array<[number, number]> = [[-30, -20], [22, -30], [34, 26]];
+    const ry = gsap.quickTo(stage, "rotateY", {
+      duration: 0.8,
+      ease: "power2.out",
+    });
+    const rx = gsap.quickTo(stage, "rotateX", {
+      duration: 0.8,
+      ease: "power2.out",
+    });
+    const stickers = Array.from(
+      stage.querySelectorAll<HTMLElement>(".sticker"),
+    );
+    const sa = stickers.map((el) => ({
+      x: gsap.quickTo(el, "x", { duration: 0.9 }),
+      y: gsap.quickTo(el, "y", { duration: 0.9 }),
+    }));
+    const sf: Array<[number, number]> = [
+      [-30, -20],
+      [22, -30],
+      [34, 26],
+    ];
     const onMove = (e: MouseEvent) => {
       const r = stage.getBoundingClientRect();
       const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
@@ -139,10 +220,14 @@ export function Hero() {
   return (
     <section className="wrap hero" aria-labelledby="hero-title" ref={heroRef}>
       <div className="grid gap-7 min-w-0">
-        <span className="label hero-in">Fademan &amp; Co. · Solana · Est. 2026</span>
+        <span className="label hero-in">
+          Fademan &amp; Co. · Solana · Est. 2026
+        </span>
         <h1 className="hero-h1" id="hero-title">
           <span className="line">
-            <span className="w strike" ref={strikeRef}>Be right.</span>
+            <span className="w strike" ref={strikeRef}>
+              Be right.
+            </span>
           </span>{" "}
           <span className="line">
             <span className="w">
@@ -154,7 +239,9 @@ export function Hero() {
           </span>
         </h1>
         <p className="lede hero-in">
-          Log your own call on a listed token: up or down in the next 24 hours. Fademan settles every call against the price at expiry and keeps score. The ten wallets with the worst record each day split{" "}
+          Log your own call on a listed token: up or down in the next 24 hours.
+          Fademan settles every call against the price at expiry and keeps
+          score. The ten wallets with the worst record each day split{" "}
           <b className="text-brass-hi">
             {fmtNum(DAILY_POOL)} {TOKEN_SYMBOL}
           </b>
@@ -170,23 +257,51 @@ export function Hero() {
         </div>
         <div className={`ca hero-in ${fadeToken ? "" : "pending"}`}>
           <span className="label">CA</span>
-          <code ref={codeRef}>{fadeToken || CA_PENDING}</code>
-          <button type="button" onClick={() => void copy()} disabled={!fadeToken} title={fadeToken ? undefined : "Available at launch"} aria-live="polite">
+          {/* <code ref={codeRef}>{fadeToken || CA_PENDING}</code> */}
+          <code ref={codeRef}>{CA_PENDING}</code>
+
+          <button
+            type="button"
+            onClick={() => void copy()}
+            disabled={!fadeToken}
+            title={fadeToken ? undefined : "Available at launch"}
+            aria-live="polite"
+          >
             {copied ? "COPIED" : "COPY"}
           </button>
         </div>
       </div>
 
-      <figure className="mascot-stage" id="stage" ref={stageRef} onClick={() => void popConfetti({ particleCount: 60, spread: 90, origin: { y: 0.5 } })}>
+      <figure
+        className="mascot-stage"
+        id="stage"
+        ref={stageRef}
+        onClick={() =>
+          void popConfetti({
+            particleCount: 60,
+            spread: 90,
+            origin: { y: 0.5 },
+          })
+        }
+      >
         <div className="ring" aria-hidden="true" />
         <div className="ring2" aria-hidden="true" />
         <div className="glow" aria-hidden="true" />
-        <Mascot pose="classic" alt={ALT.hero} size="hero" priority imgId="hero-mascot">
+        <Mascot
+          pose="classic"
+          alt={ALT.hero}
+          size="hero"
+          priority
+          imgId="hero-mascot"
+        >
           <blockquote className="bubble">
             “Trust me. It only goes up.”
             <cite>— Fademan</cite>
           </blockquote>
-          <div className="placard" aria-label="Sign below: 0 correct calls on record">
+          <div
+            className="placard"
+            aria-label="Sign below: 0 correct calls on record"
+          >
             Sign below
             <b>0 correct calls on record</b>
           </div>
