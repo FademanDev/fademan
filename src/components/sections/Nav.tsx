@@ -1,8 +1,9 @@
 "use client";
 /** Sticky site header (v2 UI 2026-11-10): ticker tape + blurred primary nav with the "Next drop" countdown chip and
- *  the wallet button. Below 900px the links collapse behind a Menu toggle (kept from the previous nav). */
+ *  the wallet button. Below 900px the links collapse behind a Menu toggle (kept from the previous nav).
+ *  2026-11-14 (owner): icon link to the official X account (`X_URL`) next to the wallet button, new tab. */
 import { useState } from "react";
-import { BRAND_NAME, TOKEN_SYMBOL } from "@/lib/brand";
+import { BRAND_NAME, TOKEN_SYMBOL, X_HANDLE, X_URL } from "@/lib/brand";
 import { ConnectButton } from "@/components/wallet/ConnectButton";
 import { Tape } from "@/components/sections/Tape";
 import { BrandMark } from "@/components/ui/BrandMark";
@@ -40,6 +41,11 @@ export function Nav() {
             ))}
           </div>
           <div className="flex items-center gap-3">
+            <a className="nav-x" href={X_URL} target="_blank" rel="noopener noreferrer" aria-label={`${BRAND_NAME} on X (${X_HANDLE})`} title={X_HANDLE}>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+            </a>
             <span className="nav-chip">
               <i className="dot" aria-hidden="true" />
               Next drop <b>{text}</b>

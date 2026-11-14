@@ -450,6 +450,29 @@ nav.top .in {
     display: inline-flex;
   }
 }
+/* Official X account, icon only (owner 2026-11-14). Same height as `.btn.sm` beside it. */
+.nav-x {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  color: var(--color-muted);
+  transition: color 0.15s, border-color 0.15s;
+}
+.nav-x:hover {
+  color: var(--color-brass-hi);
+  border-color: var(--color-brass);
+}
+/* 901-1099px: the full link row leaves no room for the icon (it would push the wallet button off-screen);
+   the footer still carries the X link there. */
+@media (min-width: 901px) and (max-width: 1099px) {
+  .nav-x {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   .links {
     display: none;
