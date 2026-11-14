@@ -1,7 +1,8 @@
 /**
  * Link / unlink a wallet's buys (brief F6 on Robinhood Chain, owner decision 2026-11-14; section "Fade your own callouts").
  * GET: link status of the signed-in wallet. POST: signed `link_onchain` message → wallets.onchain_linked_at = now
- * (only buys after this count, brief "Callout dari tautan onward"). DELETE: stop importing.
+ * (only buys after this count, brief "Callout dari tautan onward"); a repeat link while still linked keeps the first
+ * time. DELETE: stop importing (the next link starts over).
  */
 import { ApiError, handle, json, readJson, requireSameOrigin } from "@/lib/http";
 import { requireSession } from "@/lib/auth/current";
@@ -31,6 +32,11 @@ export const POST = handle(async (req) => {
   await enforceRateLimit("link_address", session.address, MSG.rate_limited);
 
   await consumeSignedNonce(claim, MSG.auth_expired, "link_onchain");
+
+  // Signing again while still linked (second tab, stale page) keeps the original start: consent never lapsed, so buys
+  // made in between still count. Only DELETE (Unlink) ends consent; the next link then starts from its own signature.
+  const existing = await linkedAt(session.address);
+  if (existing !== null) return json({ address: session.address, linkedAt: existing });
 
   const now = new Date().toISOString();
   const { error } = await getServiceClient().from("wallets").upsert({ address: session.address, onchain_linked_at: now }, { onConflict: "address" });
