@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Server-side environment access for FADEMAN (Solana edition; back from Robinhood Chain on 2026-11-09).
+ * Server-side environment access for FADEMAN (Robinhood Chain edition v2, 2026-11-14; first edition 2026-11-06).
  *
  * Rules (CLAUDE.md "Aturan keamanan" #1, ARCHITECTURE.md §9):
  * - This is the ONLY module that reads secret env vars.
@@ -12,8 +12,9 @@ import "server-only";
  * Client-safe NEXT_PUBLIC_* values live in `src/lib/public-env.ts`.
  */
 
-import type { CalloutSourceName, NewsletterProvider, PayoutMode, PriceProvider, SolanaCluster, SolanaProvider, TokenListSourceName } from "@/lib/env-types";
-export type { CalloutSourceName, NewsletterProvider, PayoutMode, PriceProvider, SolanaCluster, SolanaProvider, TokenListSourceName };
+import type { CalloutSourceName, ChainProvider, NewsletterProvider, PayoutMode, PriceProvider, TokenListSourceName } from "@/lib/env-types";
+import { SUPPORTED_CHAIN_IDS, TESTNET_CHAIN_ID, MAINNET_CHAIN_ID } from "@/lib/chain/chains";
+export type { CalloutSourceName, ChainProvider, NewsletterProvider, PayoutMode, PriceProvider, TokenListSourceName };
 
 export interface Env {
   nodeEnv: "development" | "production" | "test";
@@ -22,15 +23,15 @@ export interface Env {
   supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
   appUrl: string;
-  /** Target cluster (NEXT_PUBLIC_SOLANA_CLUSTER). */
-  solanaCluster: SolanaCluster;
-  solanaProvider: SolanaProvider;
-  /** Helius RPC URL (carries the API key → secret); null while SOLANA_PROVIDER=mock. */
-  heliusRpcUrl: string | null;
-  /** $FADE mint, base58; null pre-launch (allowed only while PAYOUT_MODE=dry_run) or with a mock chain. */
-  fadeMint: string | null;
-  /** Dispenser secret key (base58 or JSON byte array); null while PAYOUT_MODE=dry_run. Never logged. */
-  dispenserPrivateKey: string | null;
+  chainProvider: ChainProvider;
+  /** Numeric chain id (CHAIN_ID). Must equal NEXT_PUBLIC_CHAIN_ID. */
+  chainId: number;
+  /** JSON-RPC URL; null while CHAIN_PROVIDER=mock. May carry an API key → secret. */
+  chainRpcUrl: string | null;
+  /** $FADE ERC-20 address, lowercase; null while T2 is undecided (allowed only with CHAIN_PROVIDER=mock). */
+  fadeToken: `0x${string}` | null;
+  /** Dispenser EOA private key (0x + 64 hex); null while PAYOUT_MODE=dry_run. Never logged. */
+  dispenserPrivateKey: `0x${string}` | null;
   payoutMode: PayoutMode;
   priceProvider: PriceProvider;
   cronSecret: string;
@@ -39,8 +40,6 @@ export interface Env {
   newsletterApiKey: string | null;
   /** Enabled outside call sources (CALLOUT_SOURCES, comma separated); empty = import off. */
   calloutSources: readonly CalloutSourceName[];
-  /** pump.fun API base (PUMPFUN_API_BASE); null unless `pumpfun` is enabled. */
-  pumpfunApiBase: string | null;
   /** Fast test rules (TEST_RULES=1); allowed only while PAYOUT_MODE=dry_run. */
   testRules: boolean;
   /** Automatic Call Desk token list sources (TOKEN_LIST_SOURCES, comma separated); empty = refresh-tokens is a no-op. */
@@ -58,17 +57,17 @@ export class EnvError extends Error {
   }
 }
 
-const PAYOUT_MODES: readonly PayoutMode[] = ["dry_run", "devnet", "mainnet"];
-const SOLANA_PROVIDERS: readonly SolanaProvider[] = ["mock", "helius"];
-const SOLANA_CLUSTERS: readonly SolanaCluster[] = ["mainnet-beta", "devnet"];
+const PAYOUT_MODES: readonly PayoutMode[] = ["dry_run", "testnet", "mainnet"];
+const CHAIN_PROVIDERS: readonly ChainProvider[] = ["mock", "rpc"];
 const PRICE_PROVIDERS: readonly PriceProvider[] = ["mock", "dexscreener"];
 const NEWSLETTER_PROVIDERS: readonly NewsletterProvider[] = ["noop", "buttondown", "beehiiv", "mailchimp"];
-const CALLOUT_SOURCES: readonly CalloutSourceName[] = ["mock", "helius", "pumpfun"];
+
+const CALLOUT_SOURCES: readonly CalloutSourceName[] = ["mock", "rpc"];
 const TOKEN_LIST_SOURCES: readonly TokenListSourceName[] = ["dexscreener", "activity"];
 
-const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-/** 64-byte secret key: base58 (~87-88 chars) or a JSON byte array. Shape only; payout-solana decodes it. */
-const SECRET_KEY_RE = /^(?:[1-9A-HJ-NP-Za-km-z]{80,90}|\[\s*\d{1,3}(?:\s*,\s*\d{1,3}){63}\s*\])$/;
+const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+const PRIVATE_KEY_RE = /^0x[0-9a-fA-F]{64}$/;
+const CHAIN_ID_RE = /^[1-9][0-9]{0,9}$/;
 
 function str(raw: RawEnv, name: string): string | null {
   const v = raw[name];
@@ -123,24 +122,37 @@ export function validateEnv(raw: RawEnv): Env {
   if (!appUrl || !isUrl(appUrl)) problems.push("NEXT_PUBLIC_APP_URL must be an http(s) URL");
 
   const payoutMode = oneOf(raw, "PAYOUT_MODE", PAYOUT_MODES, problems);
-  const solanaProvider = oneOf(raw, "SOLANA_PROVIDER", SOLANA_PROVIDERS, problems);
-  const solanaCluster = oneOf(raw, "NEXT_PUBLIC_SOLANA_CLUSTER", SOLANA_CLUSTERS, problems);
+  const chainProvider = oneOf(raw, "CHAIN_PROVIDER", CHAIN_PROVIDERS, problems);
   const priceProvider = oneOf(raw, "PRICE_PROVIDER", PRICE_PROVIDERS, problems);
   const newsletterProvider = oneOf(raw, "NEWSLETTER_PROVIDER", NEWSLETTER_PROVIDERS, problems);
 
-  const heliusRpcUrl = str(raw, "HELIUS_RPC_URL");
-  if (solanaProvider === "helius" && (!heliusRpcUrl || !isUrl(heliusRpcUrl))) problems.push("HELIUS_RPC_URL must be an http(s) URL when SOLANA_PROVIDER=helius");
+  // --- Chain id: CHAIN_ID (server) must equal NEXT_PUBLIC_CHAIN_ID (client) ---
+  const chainIdRaw = str(raw, "CHAIN_ID");
+  let chainId: number | null = null;
+  if (chainIdRaw === null) problems.push("CHAIN_ID is required (46630 testnet | 4663 mainnet)");
+  else if (!CHAIN_ID_RE.test(chainIdRaw)) problems.push("CHAIN_ID must be a positive integer");
+  else chainId = Number(chainIdRaw);
+  const publicChainIdRaw = str(raw, "NEXT_PUBLIC_CHAIN_ID");
+  if (publicChainIdRaw === null) problems.push("NEXT_PUBLIC_CHAIN_ID is required and must equal CHAIN_ID");
+  else if (chainIdRaw !== null && publicChainIdRaw !== chainIdRaw) problems.push("NEXT_PUBLIC_CHAIN_ID must equal CHAIN_ID");
+  // [ASUMSI] with a mock chain any positive id is accepted (local QA); a real RPC needs a supported chain.
+  if (chainProvider === "rpc" && chainId !== null && !SUPPORTED_CHAIN_IDS.includes(chainId))
+    problems.push(`CHAIN_ID must be ${MAINNET_CHAIN_ID} (mainnet) or ${TESTNET_CHAIN_ID} (testnet) when CHAIN_PROVIDER=rpc`);
 
-  const fadeMint = str(raw, "NEXT_PUBLIC_FADE_MINT");
-  if (fadeMint !== null && !BASE58_RE.test(fadeMint)) problems.push("NEXT_PUBLIC_FADE_MINT must be a base58 address");
-  // Pre-launch mode (2026-11-08, kept for Solana): the mint may be empty while PAYOUT_MODE=dry_run, even on a real
-  // cluster. The desk is closed (`deskClosed()`), holdsMinimum → false. Any payout mode needs the mint.
-  if (fadeMint === null && payoutMode !== null && payoutMode !== "dry_run") problems.push("NEXT_PUBLIC_FADE_MINT is required when PAYOUT_MODE is not dry_run");
+  const chainRpcUrl = str(raw, "CHAIN_RPC_URL");
+  if (chainProvider === "rpc" && (!chainRpcUrl || !isUrl(chainRpcUrl))) problems.push("CHAIN_RPC_URL must be an http(s) URL when CHAIN_PROVIDER=rpc");
 
-  const dispenserRaw = str(raw, "SOLANA_DISPENSER_PRIVATE_KEY");
+  const fadeTokenRaw = str(raw, "NEXT_PUBLIC_FADE_TOKEN");
+  if (fadeTokenRaw !== null && !ADDRESS_RE.test(fadeTokenRaw)) problems.push("NEXT_PUBLIC_FADE_TOKEN must be a 0x address (40 hex)");
+  // Pre-launch mode (owner decision 2026-11-08, Phase 5): the token may be empty while PAYOUT_MODE=dry_run, even on a
+  // real chain. The site runs with the CA box "Contract address to be announced at launch" and the desk closed (`deskClosed()` → createCall
+  // answers 403 `desk_closed`, holdsMinimum → false). Any payout mode needs the token: distribute transfers it.
+  if (fadeTokenRaw === null && payoutMode !== null && payoutMode !== "dry_run") problems.push("NEXT_PUBLIC_FADE_TOKEN is required when PAYOUT_MODE is not dry_run");
+
+  const dispenserRaw = str(raw, "DISPENSER_PRIVATE_KEY");
   if (payoutMode !== null && payoutMode !== "dry_run") {
-    if (!dispenserRaw) problems.push("SOLANA_DISPENSER_PRIVATE_KEY is required when PAYOUT_MODE is not dry_run");
-    else if (!SECRET_KEY_RE.test(dispenserRaw)) problems.push("SOLANA_DISPENSER_PRIVATE_KEY must be a 64-byte secret key (base58 or JSON array)");
+    if (!dispenserRaw) problems.push("DISPENSER_PRIVATE_KEY is required when PAYOUT_MODE is not dry_run");
+    else if (!PRIVATE_KEY_RE.test(dispenserRaw)) problems.push("DISPENSER_PRIVATE_KEY must be 0x + 64 hex");
   }
 
   const cronSecret = str(raw, "CRON_SECRET");
@@ -163,24 +175,26 @@ export function validateEnv(raw: RawEnv): Env {
     }
   }
   if (isProduction && calloutSources.includes("mock")) problems.push("CALLOUT_SOURCES=mock is not allowed in production");
-  if (calloutSources.includes("helius") && solanaProvider !== "helius") problems.push("CALLOUT_SOURCES=helius requires SOLANA_PROVIDER=helius");
-  const pumpfunApiBase = str(raw, "PUMPFUN_API_BASE");
-  if (calloutSources.includes("pumpfun") && (!pumpfunApiBase || !isUrl(pumpfunApiBase)))
-    problems.push("PUMPFUN_API_BASE must be an http(s) URL when CALLOUT_SOURCES includes pumpfun");
+  // Buys are read from the chain RPC and recognised by the quote tokens of the mainnet (src/lib/chain/quote-tokens.ts).
+  if (calloutSources.includes("rpc")) {
+    if (chainProvider !== null && chainProvider !== "rpc") problems.push("CALLOUT_SOURCES=rpc requires CHAIN_PROVIDER=rpc");
+    if (chainId !== null && chainId !== MAINNET_CHAIN_ID) problems.push(`CALLOUT_SOURCES=rpc requires CHAIN_ID=${MAINNET_CHAIN_ID}`);
+  }
 
-  // --- Automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md v0.4). Empty = off. ---
+  // --- Automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md). Empty = off. ---
   const tokenListSources: TokenListSourceName[] = [];
   const tokenListRaw = str(raw, "TOKEN_LIST_SOURCES");
   if (tokenListRaw !== null) {
     for (const part of tokenListRaw.split(",").map((p) => p.trim()).filter(Boolean)) {
-      if (part === "jupiter") problems.push("TOKEN_LIST_SOURCES=jupiter is not built yet (optional in the plan); use dexscreener, activity");
-      else if (!(TOKEN_LIST_SOURCES as readonly string[]).includes(part)) problems.push(`TOKEN_LIST_SOURCES entries must be one of: ${TOKEN_LIST_SOURCES.join(", ")}`);
+      if (!(TOKEN_LIST_SOURCES as readonly string[]).includes(part)) problems.push(`TOKEN_LIST_SOURCES entries must be one of: ${TOKEN_LIST_SOURCES.join(", ")}`);
       else if (!tokenListSources.includes(part as TokenListSourceName)) tokenListSources.push(part as TokenListSourceName);
     }
   }
-  // Market data for every source comes from DexScreener, which does not index devnet.
-  if (tokenListSources.length > 0 && solanaCluster !== null && solanaCluster !== "mainnet-beta")
-    problems.push("TOKEN_LIST_SOURCES requires NEXT_PUBLIC_SOLANA_CLUSTER=mainnet-beta (DexScreener does not index devnet)");
+  // Market data for every source comes from DexScreener, which indexes the mainnet only.
+  if (tokenListSources.length > 0 && chainId !== null && chainId !== MAINNET_CHAIN_ID)
+    problems.push(`TOKEN_LIST_SOURCES requires CHAIN_ID=${MAINNET_CHAIN_ID} (DexScreener does not index the testnet)`);
+  if (priceProvider === "dexscreener" && chainId !== null && chainId !== MAINNET_CHAIN_ID)
+    problems.push(`PRICE_PROVIDER=dexscreener requires CHAIN_ID=${MAINNET_CHAIN_ID} (DexScreener does not index the testnet); use PRICE_PROVIDER=mock`);
 
   // --- Fast test rules (owner decision 2026-11-09): only while nothing is paid out. ---
   const testRulesRaw = str(raw, "TEST_RULES");
@@ -189,18 +203,16 @@ export function validateEnv(raw: RawEnv): Env {
   if (testRules && payoutMode !== null && payoutMode !== "dry_run") problems.push("TEST_RULES is only allowed while PAYOUT_MODE=dry_run");
 
   // --- Mock/production guards (owner rule R4, ARCHITECTURE.md §9) ---
-  // A mock PRICE source is allowed in production only with PAYOUT_MODE=devnet (DexScreener does not index devnet),
-  // mirroring the 4B testnet exception. The chain is never mocked in production.
-  const mockPriceOnDevnet = priceProvider === "mock" && payoutMode === "devnet";
-  if (isProduction && solanaProvider === "mock") problems.push("SOLANA_PROVIDER=mock is not allowed in production");
-  if (isProduction && priceProvider === "mock" && !mockPriceOnDevnet) problems.push("PRICE_PROVIDER=mock is not allowed in production (except with PAYOUT_MODE=devnet)");
-  if (payoutMode !== null && payoutMode !== "dry_run" && solanaProvider !== "helius") problems.push(`PAYOUT_MODE=${payoutMode} requires SOLANA_PROVIDER=helius`);
+  // Owner decision 2026-11-06 (Phase 4B): a mock PRICE source is allowed together with a real chain while
+  // PAYOUT_MODE=testnet, because DexScreener does not index the testnet. Never on mainnet; the chain is never mocked outside dry_run.
+  const mockPriceOnTestnet = priceProvider === "mock" && payoutMode === "testnet";
+  if (isProduction && chainProvider === "mock") problems.push("CHAIN_PROVIDER=mock is not allowed in production");
+  if (isProduction && priceProvider === "mock" && !mockPriceOnTestnet) problems.push("PRICE_PROVIDER=mock is not allowed in production (except with PAYOUT_MODE=testnet)");
+  if (payoutMode !== null && payoutMode !== "dry_run" && chainProvider === "mock") problems.push(`PAYOUT_MODE=${payoutMode} cannot be combined with a mock provider`);
   if (payoutMode === "mainnet" && priceProvider === "mock") problems.push("PAYOUT_MODE=mainnet cannot be combined with a mock provider");
-  if (payoutMode === "devnet" && solanaCluster !== null && solanaCluster !== "devnet") problems.push("PAYOUT_MODE=devnet requires NEXT_PUBLIC_SOLANA_CLUSTER=devnet");
-  if (payoutMode === "mainnet" && solanaCluster !== null && solanaCluster !== "mainnet-beta") problems.push("PAYOUT_MODE=mainnet requires NEXT_PUBLIC_SOLANA_CLUSTER=mainnet-beta");
-  if (priceProvider === "dexscreener" && solanaCluster === "devnet") problems.push("PRICE_PROVIDER=dexscreener does not index devnet; use PRICE_PROVIDER=mock on devnet");
-  if (payoutMode === "mainnet" && heliusRpcUrl && /devnet/i.test(heliusRpcUrl)) problems.push("PAYOUT_MODE=mainnet cannot use a devnet HELIUS_RPC_URL");
-  if (payoutMode === "devnet" && heliusRpcUrl && /mainnet/i.test(heliusRpcUrl)) problems.push("PAYOUT_MODE=devnet cannot use a mainnet HELIUS_RPC_URL");
+  if (payoutMode !== null && payoutMode !== "dry_run" && chainProvider !== "rpc") problems.push(`PAYOUT_MODE=${payoutMode} requires CHAIN_PROVIDER=rpc`);
+  if (payoutMode === "testnet" && chainId !== null && chainId !== TESTNET_CHAIN_ID) problems.push(`PAYOUT_MODE=testnet requires CHAIN_ID=${TESTNET_CHAIN_ID}`);
+  if (payoutMode === "mainnet" && chainId !== null && chainId !== MAINNET_CHAIN_ID) problems.push(`PAYOUT_MODE=mainnet requires CHAIN_ID=${MAINNET_CHAIN_ID}`);
 
   if (problems.length > 0) throw new EnvError(problems);
 
@@ -211,11 +223,11 @@ export function validateEnv(raw: RawEnv): Env {
     supabaseAnonKey: supabaseAnonKey as string,
     supabaseServiceRoleKey: supabaseServiceRoleKey as string,
     appUrl: appUrl as string,
-    solanaCluster: solanaCluster as SolanaCluster,
-    solanaProvider: solanaProvider as SolanaProvider,
-    heliusRpcUrl: solanaProvider === "helius" ? heliusRpcUrl : null,
-    fadeMint,
-    dispenserPrivateKey: payoutMode === "dry_run" ? null : dispenserRaw,
+    chainProvider: chainProvider as ChainProvider,
+    chainId: chainId as number,
+    chainRpcUrl: chainProvider === "rpc" ? chainRpcUrl : null,
+    fadeToken: fadeTokenRaw === null ? null : (fadeTokenRaw.toLowerCase() as `0x${string}`),
+    dispenserPrivateKey: payoutMode === "dry_run" ? null : (dispenserRaw as `0x${string}`),
     payoutMode: payoutMode as PayoutMode,
     priceProvider: priceProvider as PriceProvider,
     cronSecret: cronSecret as string,
@@ -223,7 +235,6 @@ export function validateEnv(raw: RawEnv): Env {
     newsletterProvider: newsletterProvider as NewsletterProvider,
     newsletterApiKey: newsletterProvider === "noop" ? null : newsletterApiKey,
     calloutSources,
-    pumpfunApiBase: calloutSources.includes("pumpfun") ? pumpfunApiBase : null,
     testRules,
     tokenListSources,
   };
@@ -238,11 +249,11 @@ export function getEnv(): Env {
 }
 
 /**
- * Pre-launch: a real cluster without a configured $FADE mint. Nobody can meet the minimum hold, so the desk is closed
- * (`desk_closed`). With a mock chain the mint is irrelevant (local QA). Pure.
+ * Pre-launch: a real chain without a configured $FADE token. Nobody can meet the minimum hold, so the desk is closed
+ * (`desk_closed`). With a mock chain the token is irrelevant (local QA). Pure.
  */
-export function deskClosed(env: Pick<Env, "fadeMint" | "solanaProvider">): boolean {
-  return env.fadeMint === null && env.solanaProvider !== "mock";
+export function deskClosed(env: Pick<Env, "fadeToken" | "chainProvider">): boolean {
+  return env.fadeToken === null && env.chainProvider !== "mock";
 }
 
 /** True when an outside call source is switched on (CALLOUT_SOURCES). Pure. */

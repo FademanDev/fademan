@@ -6,6 +6,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { SESSION_TTL_DAYS } from "@/lib/rules";
 
 export const SESSION_COOKIE = "fademan_session";
+/** Session addresses are lowercase EVM addresses. A cookie minted by the Solana edition (base58) is refused. */
+const SESSION_ADDRESS_RE = /^0x[0-9a-f]{40}$/;
 
 export interface SessionPayload {
   address: string;
@@ -27,7 +29,7 @@ export function createSessionToken(address: string, secret: string, now: Date = 
   return `${data}.${sign(data, secret)}`;
 }
 
-/** Returns the payload when the signature is valid and not expired; null otherwise. Never throws. */
+/** Returns the payload when the signature is valid, not expired, and the address is a lowercase 0x address; null otherwise. Never throws. */
 export function verifySessionToken(token: string | undefined | null, secret: string, now: Date = new Date()): SessionPayload | null {
   if (!token) return null;
   const dot = token.indexOf(".");
@@ -42,6 +44,7 @@ export function verifySessionToken(token: string | undefined | null, secret: str
     const payload = JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as Partial<SessionPayload>;
     if (typeof payload.address !== "string" || typeof payload.iat !== "number" || typeof payload.exp !== "number") return null;
     if (payload.exp <= Math.floor(now.getTime() / 1000)) return null;
+    if (!SESSION_ADDRESS_RE.test(payload.address)) return null;
     return { address: payload.address, iat: payload.iat, exp: payload.exp };
   } catch {
     return null;

@@ -9,7 +9,7 @@
  * Plus [ASUMSI]: candidates older than IMPORT_MAX_LAG_MIN are skipped because mc_start is read at import time.
  */
 import { IMPORT_MAX_LAG_MIN, MIN_BUY_USD } from "@/lib/rules";
-import { isSolanaAddress } from "@/lib/auth/address";
+import { isEvmAddress } from "@/lib/auth/address";
 import type { Market } from "@/lib/price/types";
 import type { ExternalCallout } from "@/lib/callouts/types";
 
@@ -28,11 +28,11 @@ export type SkipReason =
 export const FUTURE_SKEW_MS = 5 * 60_000;
 
 export interface PrecheckContext {
-  /** Wallet's link time (wallets.pumpfun_linked_at); null = not linked. */
+  /** Wallet's link time (wallets.onchain_linked_at); null = not linked. */
   linkedAt: Date | null;
   now: Date;
-  /** $FADE mint; null pre-launch. */
-  fadeMint: string | null;
+  /** $FADE token address (lowercase); null pre-launch. */
+  fadeToken: string | null;
   /** token_rules row for the token, if any. Only `blocked` matters for imports. */
   rule: { blocked: boolean } | null;
   maxLagMin?: number;
@@ -44,7 +44,7 @@ export function precheckCallout(c: ExternalCallout, ctx: PrecheckContext): SkipR
   if (c.postedAt.getTime() < ctx.linkedAt.getTime()) return "before_link";
   if (c.postedAt.getTime() > ctx.now.getTime() + FUTURE_SKEW_MS) return "future";
   if (ctx.now.getTime() - c.postedAt.getTime() > (ctx.maxLagMin ?? IMPORT_MAX_LAG_MIN) * 60_000) return "stale";
-  if (ctx.fadeMint !== null && c.token === ctx.fadeMint) return "fade_token";
+  if (ctx.fadeToken !== null && c.token.toLowerCase() === ctx.fadeToken.toLowerCase()) return "fade_token";
   if (ctx.rule?.blocked) return "blocked";
   return null;
 }
@@ -100,14 +100,14 @@ export function finalizeImport(
   };
 }
 
-/** Drops malformed candidates and duplicate refs, trims addresses (never lowercases: base58 is case-sensitive). Pure. */
+/** Drops malformed candidates and duplicate refs; wallet and token come out LOWERCASE (the form stored in the database). Pure. */
 export function normalizeCallouts(list: readonly ExternalCallout[]): ExternalCallout[] {
   const seen = new Set<string>();
   const out: ExternalCallout[] = [];
   for (const c of list) {
-    const wallet = c.wallet.trim();
-    const token = c.token.trim();
-    if (!c.ref || c.ref.length > 160 || seen.has(c.ref) || !isSolanaAddress(wallet) || !isSolanaAddress(token) || Number.isNaN(c.postedAt.getTime())) continue;
+    const wallet = c.wallet.trim().toLowerCase();
+    const token = c.token.trim().toLowerCase();
+    if (!c.ref || c.ref.length > 160 || seen.has(c.ref) || !isEvmAddress(wallet) || !isEvmAddress(token) || Number.isNaN(c.postedAt.getTime())) continue;
     seen.add(c.ref);
     out.push({ ...c, wallet, token });
   }

@@ -1,16 +1,16 @@
 /**
  * Deterministic outside-call source for local QA (CALLOUT_SOURCES=mock, refused in production by env.ts).
- * Every linked wallet "buys" one of a few fixed mock mints per IMPORT_INTERVAL_MIN slot, worth more than MIN_BUY_USD
- * at mock prices. Pairs with PRICE_PROVIDER=mock, which prices any mint. No network.
+ * Every linked wallet "buys" one of a few fixed mock tokens per IMPORT_INTERVAL_MIN slot, worth more than MIN_BUY_USD
+ * at mock prices. Pairs with PRICE_PROVIDER=mock, which prices any token. No network.
  */
 import { IMPORT_INTERVAL_MIN } from "@/lib/rules";
 import type { CalloutSource, ExternalCallout, FetchCalloutsInput } from "@/lib/callouts/types";
 
-/** Valid base58 public keys (32 bytes) used only as mock mints. */
+/** Well-formed lowercase 0x addresses used only as mock tokens (no contract behind them). */
 export const MOCK_CALLOUT_TOKENS: readonly { token: string; symbol: string }[] = [
-  { token: "BsxUk14ymg6h28bC6EYbVXoP17J1xsAnxNHtQa8v32J3", symbol: "MOCKA" },
-  { token: "D2aWB7z9pk9YPfqpWK6DSQvM9osSQwqjTJd3Q2u6jgn4", symbol: "MOCKB" },
-  { token: "EBCXcEuKspCPmD6SvPdqPJ3KJWSrs2WfxExCPVfHSMG5", symbol: "MOCKC" },
+  { token: "0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0", symbol: "MOCKA" },
+  { token: "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0", symbol: "MOCKB" },
+  { token: "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0", symbol: "MOCKC" },
 ];
 
 function hash(s: string): number {

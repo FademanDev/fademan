@@ -12,7 +12,7 @@ const cache = new Map<string, { at: number; market: Market }>();
 export function getPriceAdapter(): PriceAdapter {
   if (adapter) return adapter;
   const env = getEnv();
-  adapter = env.priceProvider === "mock" ? mockPriceAdapter : createDexScreenerAdapter(env.solanaCluster);
+  adapter = env.priceProvider === "mock" ? mockPriceAdapter : createDexScreenerAdapter(env.chainId);
   return adapter;
 }
 
@@ -22,9 +22,9 @@ export function setPriceAdapterForTest(a: PriceAdapter | null): void {
   cache.clear();
 }
 
-/** Current market with a PRICE_CACHE_MS cache so one settle run quotes each token once. Keys are exact (base58 is case-sensitive). */
+/** Current market with a PRICE_CACHE_MS cache so one settle run quotes each token once. Keys are lowercase. */
 export async function getMarketCached(token: string, now: number = Date.now()): Promise<Market> {
-  const key = token.trim();
+  const key = token.toLowerCase();
   const hit = cache.get(key);
   if (hit && now - hit.at < PRICE_CACHE_MS) return hit.market;
   const market = await getPriceAdapter().getMarket(key);

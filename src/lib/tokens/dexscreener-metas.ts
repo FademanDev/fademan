@@ -1,6 +1,8 @@
 /**
- * Candidate source `dexscreener` for the automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md v0.4, owner
- * decision 2026-11-10): DexScreener trending metas → pairs of each meta → Solana pairs of pump.fun origin.
+ * Candidate source `dexscreener` for the automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md, owner decisions
+ * 2026-11-10 and 2026-11-14): DexScreener trending metas → pairs of each meta → pairs on OUR chain (slug `robinhood`).
+ * The Solana edition also required a pump.fun origin; that filter has no equivalent here and is gone. Tokenized stocks
+ * are kept out by the manual blocklist (token_rules.blocked), not by this module.
  * Free, no API key, plain `fetch` with standard headers (no impersonation). The endpoints are not documented in detail,
  * so parsing is defensive: an unknown shape throws and the run fails instead of producing a silently empty list.
  * Parsers are pure and unit-tested against saved public responses (tests/fixtures/dexscreener/).
@@ -9,18 +11,14 @@ import "server-only";
 import { DEXSCREENER_BASE } from "@/lib/price/dexscreener";
 
 export interface TokenCandidate {
+  /** Token contract, lowercase. */
   mint: string;
   /** Symbol as the source reports it (trimmed); market data may override it. */
   symbol: string | null;
 }
 
-const PUMPFUN_DEX_IDS: ReadonlySet<string> = new Set(["pumpfun", "pumpswap"]);
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
-/** pump.fun origin: vanity mint suffix `pump`, or traded on the pump.fun curve / PumpSwap. Exact case. Pure. */
-export function isPumpfunOrigin(mint: string, dexId: unknown): boolean {
-  return mint.endsWith("pump") || (typeof dexId === "string" && PUMPFUN_DEX_IDS.has(dexId));
-}
+const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 
 /** Pure. Body of /metas/trending/v1 → first `limit` unique slugs, in DexScreener order. Not an array or no slug → throws. */
 export function parseTrendingMetas(body: unknown, limit: number): string[] {
@@ -37,19 +35,23 @@ export function parseTrendingMetas(body: unknown, limit: number): string[] {
 
 interface MetaPairLike {
   chainId?: unknown;
-  dexId?: unknown;
   baseToken?: { address?: unknown; symbol?: unknown };
 }
 
-/** Pure. Body of /metas/meta/v1/{slug} → Solana base tokens of pump.fun origin (unique). No `pairs` array → throws. */
-export function parseMetaPairs(body: unknown): TokenCandidate[] {
+/**
+ * Pure. Body of /metas/meta/v1/{slug} → base tokens of the pairs on chain `chainSlug` (unique, lowercase; DexScreener
+ * returns EIP-55 addresses). No `pairs` array → throws.
+ */
+export function parseMetaPairs(body: unknown, chainSlug: string): TokenCandidate[] {
   const pairs = body && typeof body === "object" ? (body as { pairs?: unknown }).pairs : undefined;
   if (!Array.isArray(pairs)) throw new Error("dexscreener metas: unexpected meta body (pairs array expected)");
   const out = new Map<string, TokenCandidate>();
   for (const p of pairs as MetaPairLike[]) {
-    if (!p || typeof p !== "object" || p.chainId !== "solana") continue;
-    const mint = typeof p.baseToken?.address === "string" ? p.baseToken.address.trim() : "";
-    if (!mint || out.has(mint) || !isPumpfunOrigin(mint, p.dexId)) continue;
+    if (!p || typeof p !== "object" || p.chainId !== chainSlug) continue;
+    const raw = typeof p.baseToken?.address === "string" ? p.baseToken.address.trim() : "";
+    if (!EVM_ADDRESS_RE.test(raw)) continue;
+    const mint = raw.toLowerCase();
+    if (out.has(mint)) continue;
     const symbol = typeof p.baseToken?.symbol === "string" && p.baseToken.symbol.trim() ? p.baseToken.symbol.trim() : null;
     out.set(mint, { mint, symbol });
   }
@@ -62,11 +64,11 @@ async function getJson(path: string, fetchImpl: typeof fetch): Promise<unknown> 
   return res.json();
 }
 
-/** Trending metas → pump.fun-origin Solana tokens, unique by mint. One failed request fails the whole source. */
-export async function fetchTrendingPumpfunCandidates(metaLimit: number, fetchImpl: typeof fetch = fetch): Promise<{ metas: string[]; candidates: TokenCandidate[] }> {
+/** Trending metas → tokens traded on `chainSlug`, unique by address. One failed request fails the whole source. */
+export async function fetchTrendingCandidates(chainSlug: string, metaLimit: number, fetchImpl: typeof fetch = fetch): Promise<{ metas: string[]; candidates: TokenCandidate[] }> {
   const metas = parseTrendingMetas(await getJson("/metas/trending/v1", fetchImpl), metaLimit);
   const bodies = await Promise.all(metas.map((slug) => getJson(`/metas/meta/v1/${encodeURIComponent(slug)}`, fetchImpl)));
   const out = new Map<string, TokenCandidate>();
-  for (const body of bodies) for (const c of parseMetaPairs(body)) if (!out.has(c.mint)) out.set(c.mint, c);
+  for (const body of bodies) for (const c of parseMetaPairs(body, chainSlug)) if (!out.has(c.mint)) out.set(c.mint, c);
   return { metas, candidates: [...out.values()] };
 }

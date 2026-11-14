@@ -1,3 +1,4 @@
+import type { Address, Hex } from "viem";
 import { requireCron } from "@/lib/cron-auth";
 import { handle, json } from "@/lib/http";
 import { getEnv } from "@/lib/env";
@@ -13,16 +14,16 @@ import type { PayoutStatus } from "@/types/domain";
 function toPayoutRow(r: DailyResultRow): PayoutRow {
   return {
     day: r.day, address: r.address, amount: Number(r.amount), payout_status: r.payout_status,
-    tx_hash: r.tx_hash ?? null, tx_raw: r.tx_raw ?? null,
-    last_valid_block_height: r.last_valid_block_height === null ? null : Number(r.last_valid_block_height),
+    tx_hash: (r.tx_hash as Hex | null) ?? null, tx_nonce: r.tx_nonce === null ? null : Number(r.tx_nonce),
+    tx_from: (r.tx_from as Address | null) ?? null, tx_raw: (r.tx_raw as Hex | null) ?? null,
     sent_at: r.sent_at, attempts: r.attempts, fail_kind: r.fail_kind,
   };
 }
 
 /**
  * 00:05 UTC (retry 00:35). Snapshot yesterday's top 10 (idempotent in SQL), then — only when PAYOUT_MODE is
- * devnet/mainnet — process pending/sent/failed rows through the blockhash-bound state machine (src/lib/payout.ts).
- * In dry_run nothing touches a network and rows are written with payout_status = 'dry_run'.
+ * testnet/mainnet — process pending/sent/failed rows through the nonce-bound state machine
+ * (src/lib/payout.ts). In dry_run nothing touches a network and rows are written with payout_status = 'dry_run'.
  */
 async function run(req: Request): Promise<Response> {
   const denied = requireCron(req);
@@ -50,11 +51,11 @@ async function run(req: Request): Promise<Response> {
     const bump = (k: string) => { summary[k] = (summary[k] ?? 0) + 1; };
 
     if (env.payoutMode !== "dry_run") {
-      // Unreachable while PAYOUT_MODE=dry_run (env.ts also requires SOLANA_PROVIDER=helius and a mint here).
-      const { createSolanaPayoutChain, parseDispenserKey } = await import("@/lib/chain/payout-solana");
-      const chain: PayoutChain = createSolanaPayoutChain(env.heliusRpcUrl as string, parseDispenserKey(env.dispenserPrivateKey as string));
-      const mint = env.fadeMint as string;
-      logger.info("distribute.dispenser", { day, dispenser: chain.dispenser, cluster: env.solanaCluster });
+      // Unreachable while PAYOUT_MODE=dry_run (env.ts also requires CHAIN_PROVIDER=rpc here).
+      const { createEvmPayoutChain, parseDispenserKey } = await import("@/lib/chain/payout-rpc");
+      const chain: PayoutChain = createEvmPayoutChain({ rpcUrl: env.chainRpcUrl as string, chainId: env.chainId, privateKey: parseDispenserKey(env.dispenserPrivateKey as string) });
+      const token = env.fadeToken as Address;
+      logger.info("distribute.dispenser", { day, dispenser: chain.dispenser, chainId: env.chainId });
 
       const { data: rows, error: rowsErr } = await db.from("daily_results").select("*").eq("day", day).in("payout_status", ["pending", "sent", "failed"]).order("rank");
       if (rowsErr) throw new Error(`daily_results select: ${rowsErr.message}`);
@@ -62,7 +63,9 @@ async function run(req: Request): Promise<Response> {
       for (const r of (rows ?? []) as DailyResultRow[]) {
         let row = toPayoutRow(r);
         const persist = async (update: PayoutUpdate, from: PayoutStatus): Promise<boolean> => {
-          const q = db.from("daily_results").update(update).eq("day", row.day).eq("address", row.address).eq("payout_status", from);
+          let q = db.from("daily_results").update(update).eq("day", row.day).eq("address", row.address).eq("payout_status", from);
+          const isReservation = from === "pending" && update.payout_status === "pending" && "tx_nonce" in update && update.tx_nonce !== null;
+          if (isReservation) q = q.is("tx_nonce", null);
           const { data, error: upErr } = await q.select("address");
           if (upErr) throw new Error(`daily_results update: ${upErr.message}`);
           return (data ?? []).length === 1;
@@ -74,7 +77,7 @@ async function run(req: Request): Promise<Response> {
             if (!(await persist(retry, "failed"))) throw new PayoutRaceError();
             row = { ...row, ...retry } as PayoutRow;
           }
-          const ctx = { mint, now: new Date(), persist };
+          const ctx = { token, now: new Date(), persist };
           let update: PayoutUpdate | null = null;
           if (row.payout_status === "pending") update = await processPending(row, chain, ctx);
           else if (row.payout_status === "sent") update = await processSent(row, chain, ctx);

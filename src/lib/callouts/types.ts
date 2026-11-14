@@ -1,18 +1,18 @@
 /**
- * Outside calls (F6, Solana edition 2026-11-09): pump.fun callouts (dormant) and buys from linked wallets (Helius).
+ * Outside calls (F6; Robinhood Chain edition 2026-11-14): buys from linked wallets, read from the chain RPC.
  * A source only supplies candidates; ranking, Wrong Score and payouts are always computed from our `calls` table,
  * and mc_start always comes from our price adapter, never from the outside platform (brief F6). Pure types.
  */
 
-/** One outside call candidate, normalised. Addresses are base58 and case-sensitive. */
+/** One outside call candidate, normalised. Addresses are 0x and lowercase. */
 export interface ExternalCallout {
-  /** Stable id on the source (pump.fun callout id, or `signature:mint` for a buy); stored in calls.source_ref. */
+  /** Stable id on the source (`txHash:token` for a buy); stored in calls.source_ref. */
   ref: string;
-  /** Caller wallet (base58). */
+  /** Caller wallet (0x, lowercase). */
   wallet: string;
-  /** Token mint (base58). */
+  /** Token contract (0x, lowercase). */
   token: string;
-  /** When the callout was posted / the buy landed. */
+  /** When the buy landed (block time). */
   postedAt: Date;
   /** Symbol shown by the source, used only when our price source has none. */
   symbolHint?: string | null;
@@ -21,7 +21,7 @@ export interface ExternalCallout {
 }
 
 export interface FetchCalloutsInput {
-  /** Linked wallets (base58). Sources ignore everyone else. */
+  /** Linked wallets (0x, lowercase). Sources ignore everyone else. */
   wallets: readonly string[];
   /** Earliest posting time worth returning. */
   since: Date;

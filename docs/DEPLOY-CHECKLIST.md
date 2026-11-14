@@ -1,6 +1,6 @@
 # FADEMAN — Deploy checklist (Phase 4B Robinhood Chain testnet, Phase 5 mainnet)
 
-> **2026-11-09: FADEMAN is back on Solana (branch `solana-migration`). Use §4.** §1-3 describe the Robinhood Chain edition and stay for rollback.
+> **2026-11-14: FADEMAN is on Robinhood Chain again (edition v2, branch `robinhood-v2`). Use §5.** §0-§3 are the first Robinhood edition (chain facts in §0 still hold; the Axiom rollout in §3 is dead). §4 is the Solana edition and stays for rollback.
 
 | | |
 |---|---|
@@ -267,3 +267,73 @@ After §4.3-4.4: new mainnet dispenser keypair holding a few days of pool + SOL 
 - **pump.fun import is dormant**: every pump.fun frontend API host answers a Cloudflare challenge to non-browser clients (checked 2026-11-09). Only enable `CALLOUT_SOURCES=pumpfun` (with `PUMPFUN_API_BASE`) after a server-side request returns JSON without any bypass.
 - **Helius budget:** each import run reads up to 25 signatures + their transactions per linked wallet every 15 min. Watch credits on the free plan as linked wallets grow.
 - Buys are detected from balance changes in transactions the wallet signed; transfers/airdrops from others never count; a buy must be worth ≥ `MIN_BUY_USD` ($5) at the DexScreener price.
+
+## 5. Robinhood Chain edition v2 (2026-11-14)
+
+Decided by the owner on 2026-11-14. Code: branch `robinhood-v2` (created by the agent on request; the owner commits and pushes). Rollback to Solana = deploy the Solana branch with its env and its Supabase project (§4). Chain facts (RPC URLs, explorer, chain ids) are in §0.
+
+What changed against §1-§3: no Axiom; outside calls = **buys from linked wallets read from the chain RPC** (`CALLOUT_SOURCES=rpc`); automatic Call Desk token list on chain `robinhood`; `TEST_RULES`; pg_cron scheduler; `PRICE_PROVIDER=dexscreener` is refused off the mainnet.
+
+### 5.1 What the owner prepares (never in the repo)
+
+1. **The Robinhood Supabase project** (the one that got 0001-0004 on 2026-11-05/06). Make sure it is not paused. `.env.local` and Vercel point at it.
+2. **Look at what is left in it** (testnet phase 2026-11-06..08): `select 'wallets' t, count(*) from public.wallets union all select 'calls', count(*) from public.calls union all select 'daily_results', count(*) from public.daily_results union all select 'token_rules', count(*) from public.token_rules;`
+3. **RPC URL** for mainnet 4663: the public one (§0) works for balances and for the buy import (checked 2026-11-14: `eth_getLogs` without a contract filter, up to 30,000 blocks per request). A keyed provider URL is a secret; the code never writes it into errors or logs.
+4. **Stand-in ERC-20 for staging** (optional): any cheap token on Robinhood Chain you hold at least 10,000 of, as `NEXT_PUBLIC_FADE_TOKEN`, until the real $FADE CA exists. Keep the domain unannounced while it is set.
+
+### 5.2 Cut-over, in this order
+
+1. **Stop the Solana scheduler.** In the **Solana** Supabase project → SQL Editor: `select cron.unschedule(jobname) from cron.job where jobname like 'fademan-%';`. Otherwise two schedulers call the same deployment.
+2. **Robinhood project → SQL Editor:** run `supabase/migrations/0005_robinhood_v2.sql` (PREFLIGHT in its header first, VERIFY after). It deletes nothing. Then, locally with `.env.local` pointing at this project: `node .tmp-check/verify0005.mjs` (it aborts if the database accepts a base58 address).
+3. **Clear leftover test rows** if step 5.1.2 showed any (FK order): `truncate public.daily_results, public.calls, public.auth_nonces, public.rate_limits, public.job_runs, public.wallets, public.token_rules;`. Old `token_rules` rows would otherwise stay `allowed` as `manual`.
+4. **Blocklist for tokenized stocks:** review `supabase/ops/block_stock_tokens.sql` (26 tokens, generated 2026-11-14), then run it.
+5. **Vault + scheduler** on the Robinhood project: secrets `fademan_app_url` and `fademan_cron_secret`, then `supabase/ops/pg_cron_schedule.sql` (steps and checks in §4.2a; the file is chain-neutral).
+6. **Vercel → Production env, then Redeploy.** Remove the Solana names (`SOLANA_PROVIDER`, `NEXT_PUBLIC_SOLANA_CLUSTER`, `HELIUS_RPC_URL`, `NEXT_PUBLIC_FADE_MINT`, `SOLANA_DISPENSER_PRIVATE_KEY`, `PUMPFUN_API_BASE`):
+
+```
+NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY   (Robinhood project)
+NEXT_PUBLIC_APP_URL=https://<domain>
+CHAIN_PROVIDER=rpc
+CHAIN_ID=4663
+NEXT_PUBLIC_CHAIN_ID=4663
+CHAIN_RPC_URL=<mainnet RPC URL>
+NEXT_PUBLIC_FADE_TOKEN=            (empty = pre-launch, desk closed; or the stand-in token for staging)
+PAYOUT_MODE=dry_run
+PRICE_PROVIDER=dexscreener
+CALLOUT_SOURCES=rpc
+TOKEN_LIST_SOURCES=dexscreener,activity
+TEST_RULES=1                       (staging only)
+NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=   (leave empty, see 5.5)
+CRON_SECRET, SESSION_SECRET        (NEW values: old sessions carry Solana addresses)
+NEWSLETTER_PROVIDER=noop
+```
+
+Any payout mode other than `dry_run` also needs `DISPENSER_PRIVATE_KEY`; `PAYOUT_MODE=testnet` needs `CHAIN_ID=46630` and `PRICE_PROVIDER=mock`.
+
+### 5.3 Verify (with a stand-in token and TEST_RULES)
+
+1. `/api/auth/session` → `{"address":null}`; `/api/stats` → `payoutMode: "dry_run"`, `testRules: true`. Footer → Network: `Robinhood Chain`, `Chain ID 4663`, Explorer.
+2. Connect wallet → the custom picker lists the browser wallets (MetaMask, Phantom in EVM mode, …). Wrong network → `Switch network`. Sign in: the message starts with `FADEMAN wants you to sign in with your Robinhood Chain account:` and carries `Chain ID: 4663`.
+3. Automatic token list: SQL Editor `select fademan_ops.call_cron('refresh-tokens');`, then `select ok, error, meta from public.job_runs where job = 'refresh-tokens' order by id desc limit 1;` → `ok = true`. On 2026-11-14 the live candidates were 12 tokens (CASHCAT, VRAX, BUN, ORBIO, PRIORS, AI, BONER, TENDIES, STONKBROKER, STONKS, RIP, 富贵). The Call Desk dropdown lists them.
+4. Call Desk: two calls on two tokens → `open`.
+5. Fade your own callouts → **Sign to link** (the second message: `Count this wallet's buys on Robinhood Chain as UP calls on FADEMAN. …`). **This message has never been shown to MetaMask or Phantom before: confirm both display and sign it.** Then buy ≥ $5 of a listed token with ETH, WETH or USDG from the same wallet → within ≤ 15 min a call with source `onchain` shows under "Imported buys" and in the Fade Feed. `select meta from public.job_runs where job = 'import-callouts' order by id desc limit 1;` shows `fetched`, `imported` and the skip reasons.
+6. ~1h05 later: calls settled; with 2 settled calls the wallet appears in Hall of Wrong → Today; clicking the row lists its calls (source `Desk` / `Buy`).
+7. Next 00:05 UTC: `daily_results` rows with `payout_status = dry_run`.
+
+### 5.4 Before launch (mandatory)
+
+- [ ] **Remove `TEST_RULES`**.
+- [ ] `NEXT_PUBLIC_FADE_TOKEN` = the **real $FADE** contract.
+- [ ] Purge staging rows (5.2 step 3), re-run `block_stock_tokens.sql`, let `refresh-tokens` rebuild the list.
+- [ ] Owner confirms the quote-token set in `src/lib/chain/quote-tokens.ts` (WETH `0x0bd7…ad73`, USDG `0x5fc5…d168`).
+- [ ] Bimo confirms the "Fade your own callouts" copy and the hero sticker `ETH UP`.
+- [ ] Payouts: testnet cycle first (§1.4, never completed in 2026), then mainnet with a small pool (§2.2).
+
+### 5.5 Known limits and open points
+
+- **WalletConnect is off.** `@wagmi/connectors` needs the separate package `@walletconnect/ethereum-provider` (optional peer, not installed, not on the approved dependency list). With an empty `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` the row is hidden, so Robinhood Wallet (mobile) cannot connect yet. Decision needed: approve the package or stay with browser wallets.
+- **Buy import misses:** native ETH paid from a contract account (smart wallets); swaps paid with anything other than ETH, WETH or USDG (e.g. memecoins paired against a tokenized stock); wallets with more than 100 transactions inside the 60-minute window lose the oldest. Fee-on-transfer and rebasing tokens are not handled.
+- **The stock blocklist is manual.** A new stock token that is not on it can be imported as a buy and later enter the automatic list through the `activity` source. Re-generate the SQL when new ones list.
+- **Impostor tokens:** more than a dozen fake `USDG` tokens with six-figure liquidity exist on the chain. The trending source did not return them on 2026-11-14, but the `activity` source would list one after a player buys it. Block by hand when seen.
+- **Smart-account sign-in** (ERC-1271) is not supported: EOA signatures only.
+- Not tested on a local Supabase (no Docker on the dev machine); `0005_robinhood_v2.sql` first runs on the cloud project.

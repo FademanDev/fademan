@@ -1,9 +1,9 @@
 "use client";
 /**
- * Fade your own callouts (template lines 380-430, brief F6). Copy verbatim from the template (pump.fun, Solana) plus one
- * added line (owner decision 2026-11-09, [ASUMSI]): buys from the linked wallet count as UP calls too (Helius source;
- * the pump.fun source is dormant while pump.fun answers a Cloudflare challenge to servers). The wallet signs a
- * `link_pumpfun` message; from then on the cron imports its callouts/buys as UP calls that settle at T+24h like desk calls.
+ * Fade your own callouts (template lines 380-430, brief F6) on Robinhood Chain: there is no pump.fun here, so the
+ * section is about the wallet's BUYS (owner-approved copy 2026-11-14, [ASUMSI] until Bimo confirms; section title kept).
+ * The wallet signs a `link_onchain` message; from then on the cron imports its buys (read from the chain RPC) as UP
+ * calls that settle at T+24h like desk calls.
  * v2 UI 2026-11-10 (fademan-v2.html lines 2870-3012): markup/classes only; the link flow is unchanged.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -18,7 +18,8 @@ import { revealIndex } from "@/lib/motion";
 import { ApiClientError, apiFetch } from "@/lib/client/api";
 import { MSG } from "@/lib/messages";
 import { getPublicEnv } from "@/lib/public-env";
-import { LINK_STATEMENT, SIWS_VERSION, signInHeader, siwsChainId } from "@/lib/auth/message";
+import { LINK_STATEMENT, messageLines } from "@/lib/auth/message";
+import { sameAddress, toChecksum } from "@/lib/auth/address";
 import { agoShort, formatMcShort, settlesIn, shortAddress } from "@/lib/format";
 import { MIN_LIQUIDITY_USD } from "@/lib/rules";
 import type { PublicCall } from "@/types/db";
@@ -31,7 +32,7 @@ export function Callouts() {
   const s = useSession();
   const { stats } = useStats();
   const env = getPublicEnv();
-  const preLaunch = !env.fadeMint;
+  const preLaunch = !env.fadeToken;
 
   const [linkedAt, setLinkedAt] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -84,7 +85,7 @@ export function Callouts() {
 
   const link = async () => {
     if (!authed || !s.address || busy || preLaunch) return;
-    if (s.walletAddress !== s.address) {
+    if (!s.walletAddress || !sameAddress(s.walletAddress, s.address)) {
       setStatus({ kind: "err", text: MSG.co_wrong_wallet });
       return;
     }
@@ -124,7 +125,14 @@ export function Callouts() {
   const step = !s.walletAddress ? 1 : !linkedAt ? 2 : 4;
   const stepCls = (k: number) => (k < step ? "done" : k === step ? "active" : "");
 
-  const walletText = s.walletAddress ?? "— connect a wallet first —";
+  // The preview is built by the same function the server uses for the signed message (auth/message.ts).
+  const preview = messageLines(LINK_STATEMENT, {
+    address: s.walletAddress ? toChecksum(s.walletAddress) : "— connect a wallet first —",
+    uri: env.appUrl,
+    chainId: env.chainId !== null ? String(env.chainId) : "--",
+    nonce: prep?.nonce ?? "--------",
+    issuedAt: prep?.issuedAt ?? "--",
+  });
   const right = rows?.filter((c) => c.result === "right").length ?? 0;
   const wrong = rows?.filter((c) => c.result === "wrong").length ?? 0;
   const minLiquidity = stats?.rules?.minLiquidityUsd ?? MIN_LIQUIDITY_USD;
@@ -136,12 +144,12 @@ export function Callouts() {
           <Reveal className="flex items-end gap-4">
             <Mascot pose="crystal" alt={ALT.headCallouts} size="head" anim="sway" live={false} className="head-mascot" />
             <div className="grid gap-3">
-              <span className="label">pump.fun import</span>
+              <span className="label">Wallet import</span>
               <h2 id="co-title">Fade your own callouts</h2>
             </div>
           </Reveal>
           <Reveal as="p">
-            Link the wallet behind your pump.fun profile. Every callout you post after that becomes an UP call on Fademan, settled 24 hours later on market cap. {MSG.co_buys_count}
+            Link your wallet. Every token you buy on Robinhood Chain after that becomes an UP call on Fademan, settled 24 hours later on market cap.
           </Reveal>
         </div>
       </div>
@@ -149,7 +157,7 @@ export function Callouts() {
       <RevealGroup as="ol" className="link-steps">
         <li className={stepCls(1)} data-reveal-item style={revealIndex(0)}>
           <span className="ls-n">1</span>
-          <div><b>Connect wallet</b><span>The same wallet as your pump.fun profile.</span></div>
+          <div><b>Connect wallet</b><span>The wallet you trade with.</span></div>
         </li>
         <li className={stepCls(2)} data-reveal-item style={revealIndex(1)}>
           <span className="ls-n">2</span>
@@ -157,24 +165,15 @@ export function Callouts() {
         </li>
         <li className={stepCls(3)} data-reveal-item style={revealIndex(2)}>
           <span className="ls-n">3</span>
-          <div><b>Callouts import</b><span>New callouts arrive as UP calls and settle at T+24h.</span></div>
+          <div><b>Buys import</b><span>New buys arrive as UP calls and settle at T+24h.</span></div>
         </li>
       </RevealGroup>
 
       <RevealGroup className="co-grid">
         <div className="panel" data-reveal-item style={revealIndex(0)}>
-          <div className="panel-h"><span>Link pump.fun profile</span></div>
+          <div className="panel-h"><span>Link wallet</span></div>
           <div className="co-link">
-            <pre className="sign-msg">
-              {signInHeader(env.appUrl)}
-              {"\n"}<span>{walletText}</span>{"\n\n"}
-              {LINK_STATEMENT}
-              {"\n\n"}URI: {env.appUrl}
-              {"\n"}Version: {SIWS_VERSION}
-              {"\n"}Chain ID: {env.solanaCluster ? siwsChainId(env.solanaCluster) : "--"}
-              {"\n"}Nonce: <span>{prep?.nonce ?? "--------"}</span>
-              {"\n"}Issued At: <span>{prep?.issuedAt ?? "--"}</span>
-            </pre>
+            <pre className="sign-msg">{preview.join("\n")}</pre>
             <div className="cta">
               {!authed && !preLaunch && <ConnectButton className="btn solid" />}
               {authed && !linkedAt && (
@@ -197,7 +196,7 @@ export function Callouts() {
 
         <div className="panel" data-reveal-item style={revealIndex(1)}>
           <div className="panel-h">
-            <span>Imported callouts</span>
+            <span>Imported buys</span>
             <span className="mono">{rows && rows.length > 0 ? `${wrong} wrong · ${right} right` : "—"}</span>
           </div>
           <div className="table-wrap">
@@ -230,10 +229,10 @@ export function Callouts() {
       </RevealGroup>
 
       <RevealGroup className="co-rules">
-        <div data-reveal-item style={revealIndex(0)}><b>From the link onward</b><span>Callouts posted before you signed are ignored, so nobody can import a hand-picked history.</span></div>
-        <div data-reveal-item style={revealIndex(1)}><b>One per token per 24h</b><span>Repeat callouts on the same coin inside 24 hours count once.</span></div>
+        <div data-reveal-item style={revealIndex(0)}><b>From the link onward</b><span>Buys made before you signed are ignored, so nobody can import a hand-picked history.</span></div>
+        <div data-reveal-item style={revealIndex(1)}><b>One per token per 24h</b><span>Repeat buys of the same coin inside 24 hours count once.</span></div>
         <div data-reveal-item style={revealIndex(2)}><b>Minimum liquidity</b><span>{`Coins below ${usdK(minLiquidity)} liquidity at call time are excluded. No farming with dead launches.`}</span></div>
-        <div data-reveal-item style={revealIndex(3)}><b>±0.5% is a void</b><span>A callout that ends flat counts neither way.</span></div>
+        <div data-reveal-item style={revealIndex(3)}><b>±0.5% is a void</b><span>A buy that ends flat counts neither way.</span></div>
         <div data-reveal-item style={revealIndex(4)}><b>No tragedy coins</b><span>Tokens about a real person&apos;s death or a real disaster are excluded and never appear in the Fade Feed.</span></div>
       </RevealGroup>
     </section>

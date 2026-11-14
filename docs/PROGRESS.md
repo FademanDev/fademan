@@ -348,3 +348,37 @@ Owner asked to remove every mention of the previous codebase name, its domain an
 README.md rewritten for the Solana edition (it still described Robinhood Chain): centred logo (`public/assets/brand/fademan-logo.png`), how a call works, rule table from `rules.ts`, stack, structure, getting started, env table, API, cron (pg_cron), migrations 0001-0005, payouts, security, status, documents, disclaimer.
 
 **Not covered:** git history still holds earlier commits; cleaning it needs git, which only the owner runs.
+
+## 2026-11-14 · Ikon X di navbar
+Owner minta akun X di navbar. `Nav.tsx`: tautan ikon `.nav-x` (SVG `currentColor`, tanpa dependency) ke `X_URL` (`https://x.com/TheFadeArena`, bentuk kanonik dari `https://x.com/@TheFadeArena` yang ditulis owner; konstanta yang sama dengan footer), tab baru, `aria-label` + `title`. CSS di `fademan.css` (lingkaran 36px, setinggi `.btn.sm`). Docs: DESIGN_SYSTEM §3.5, USER_FLOWS §1.
+
+**Ukur (headless Chrome via CDP, state belum connect):** 1440/1280/1100 muat; 900/768/480/390 muat (≤ 480 nav memang sudah dua baris sebelum perubahan, tinggi tetap 127px). 901-1099px ikon **disembunyikan**: dengan ikon, tombol wallet keluar layar sampai ±1048px.
+
+**Temuan lama (bukan dari perubahan ini) [TERBUKA]:** di ±901-1000px tombol `Connect wallet` sudah terpotong tanpa ikon (920px: tepi kanan tombol 972 > 902). Usulan: breakpoint menu 900 → 1100px; menunggu owner.
+
+## 2026-11-14 · Back to Robinhood Chain (edition v2, branch `robinhood-v2`)
+
+**Why**: owner decision ("lakukan migrasi ke robinhood chain lagi"). Plan: `~/.claude/plans/oke-lakukan-migrasi-ke-calm-rivest.md`. Decisions in the session: port the chain layer from the old Robinhood branch (exported to gitignored `.tmp-robinhood-ref/`), buys read from the **chain RPC**, automatic token list with tokenized stocks on the manual blocklist, the **old Robinhood Supabase project**, new copy for "Fade your own callouts". Git: the owner allowed branch creation only; the `Bash(git *)` deny rule was lifted for three commands (`git branch -a`, `git switch -c robinhood-v2`, `git archive callout-import-test …`) and put back. No add, commit, or push.
+
+**Ported from the export** (first Robinhood edition): `chain/{chains,types,mock,rpc,index,payout-rpc}.ts`, `payout.ts` (nonce-bound, ADR-15), `distribution.ts`, `auth/{address,verify}.ts`, `explorer.ts`, `format.ts`, `lib/wallet/{config,connectors}.ts`, `components/wallet/{WalletProviders,WalletModalProvider,WalletModal,ConnectButton}.tsx`, `0004_robinhood_chain.sql`, tests `address, chain, explorer, format, payout, distribution, instrumentation, wallet-connectors`.
+
+**Merged** (post-2026-11-09 work kept): `env.ts` + `env-types.ts` + `public-env.ts` (`TEST_RULES`, `CALLOUT_SOURCES=mock|rpc`, `TOKEN_LIST_SOURCES`, new cross-rules: `rpc`, token list and `PRICE_PROVIDER=dexscreener` need chain 4663), `auth/message.ts` (nine-line message + `link_onchain`, `messageLines()` shared with the UI preview), `SessionProvider.tsx` (wagmi + link flow), `price/*` (slug by chain id, every parser case-insensitive, lowercase keys), `tokens/*` (chain slug, no pump.fun filter, lowercase), `callouts/{decide,import,index,mock,types}.ts`, routes, types, `messages.ts`, `brand.ts`, UI sections, `wallet.css` (custom modal styles).
+
+**New**: `callouts/buys.ts` (pure EVM buy rule), `callouts/rpc.ts` (log scan + receipts), `chain/quote-tokens.ts`, `chain/rpc-error.ts` (RPC URL redaction), session guard in `auth/session.ts` (a signed cookie with a non-`0x` address is refused), `maxDuration = 60` on `import-callouts`, `0005_robinhood_v2.sql`, `supabase/ops/block_stock_tokens.sql`, `tests/helpers/evm.ts`, fixtures `tests/fixtures/rpc/buy-{eth,quote}.json` (real mainnet receipts) and a Robinhood `/tokens/v1` capture.
+
+**Removed**: `@solana/*` (7), `bs58`, `tweetnacl`; `chain/{helius,payout-solana}.ts`, `callouts/{helius,pumpfun}.ts`; `0004_solana_v2.sql`, `0005_auto_token_list.sql` (they stay on the Solana branch); `.github/workflows/axiom-spike.yml`, `scripts/axiom-spike.mjs`. Installed: `viem 2.57.16`, `wagmi 3.7.11`, `@tanstack/react-query 5.106.1`.
+
+**Checked live (read-only), 2026-11-14**:
+- Public mainnet RPC: chain id 4663, about 31,000 blocks per hour; `eth_getLogs` without a contract filter accepted up to 30,000 blocks; several recipients OR-ed in one request; the `blockTimestamp` field on logs is `0x0` (block time comes from the block header).
+- DexScreener chain `robinhood`: 213 pairs seen, 102 base tokens. Quote tokens: USDG 67 pairs, WETH 55, native ETH 31 (Uniswap v4); `symbol()`/`decimals()` read on chain (USDG 6, WETH 18). 26 tokens named "… Robinhood Token" (tokenized stocks). More than a dozen fake `USDG` tokens with large liquidity.
+- Buy adapter against 8 very active wallets: 325 candidate transactions in 60 minutes, capped at 100, 14 buys found in about 10 s (67 s before receipts were read 8 at a time), with correct block times and USD values.
+- Token list source: 10 trending metas → 12 Robinhood tokens, all above $15K and older than 24 h, no stocks.
+
+**Result**: `npm run lint` clean, `npx tsc --noEmit` clean, `npm run test` 190 passed (21 files), `npm run build` OK.
+
+**Not done / open**:
+- `0005_robinhood_v2.sql`, the stock blocklist and the pg_cron move are owner steps (DEPLOY-CHECKLIST §5); `verify0005.mjs` runs after that. Leftover rows in the old project were not counted (needs `.env.local` on that project).
+- Local e2e with mock providers and visual QA of the new wallet modal were not run in this session.
+- WalletConnect: `@walletconnect/ethereum-provider` is an optional peer of `@wagmi/connectors` and is not installed; the row stays hidden while the project id is empty. Owner decision needed.
+- [ASUMSI] to confirm: quote-token set, callout copy + `ETH UP` sticker (Bimo), `maxDuration` 60 s, RPC scan constants in `rules.ts`.
+- Wallet tests in the browser (MetaMask, Phantom EVM), including the new link message.

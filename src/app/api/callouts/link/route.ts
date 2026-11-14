@@ -1,8 +1,7 @@
 /**
- * Link / unlink a wallet's outside calls (brief F6 "Impor callout pump.fun"; template section "Fade your own callouts").
- * Linking covers pump.fun callouts (dormant source) and buys from the wallet (Helius), owner decision 2026-11-09.
- * GET: link status of the signed-in wallet. POST: signed `link_pumpfun` message → wallets.pumpfun_linked_at = now
- * (only callouts/buys after this count, brief "Callout dari tautan onward"). DELETE: stop importing.
+ * Link / unlink a wallet's buys (brief F6 on Robinhood Chain, owner decision 2026-11-14; section "Fade your own callouts").
+ * GET: link status of the signed-in wallet. POST: signed `link_onchain` message → wallets.onchain_linked_at = now
+ * (only buys after this count, brief "Callout dari tautan onward"). DELETE: stop importing.
  */
 import { ApiError, handle, json, readJson, requireSameOrigin } from "@/lib/http";
 import { requireSession } from "@/lib/auth/current";
@@ -13,9 +12,9 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { consumeSignedNonce, parseSignedClaim } from "@/lib/auth/consume-nonce";
 
 async function linkedAt(address: string): Promise<string | null> {
-  const { data, error } = await getServiceClient().from("wallets").select("pumpfun_linked_at").eq("address", address).maybeSingle();
+  const { data, error } = await getServiceClient().from("wallets").select("onchain_linked_at").eq("address", address).maybeSingle();
   if (error) throw new Error(`wallets select: ${error.message}`);
-  return (data as { pumpfun_linked_at: string | null } | null)?.pumpfun_linked_at ?? null;
+  return (data as { onchain_linked_at: string | null } | null)?.onchain_linked_at ?? null;
 }
 
 export const GET = handle(async (req) => {
@@ -31,10 +30,10 @@ export const POST = handle(async (req) => {
   if (claim.address !== session.address) throw new ApiError(403, "address_mismatch", MSG.auth_mismatch);
   await enforceRateLimit("link_address", session.address, MSG.rate_limited);
 
-  await consumeSignedNonce(claim, MSG.auth_expired, "link_pumpfun");
+  await consumeSignedNonce(claim, MSG.auth_expired, "link_onchain");
 
   const now = new Date().toISOString();
-  const { error } = await getServiceClient().from("wallets").upsert({ address: session.address, pumpfun_linked_at: now }, { onConflict: "address" });
+  const { error } = await getServiceClient().from("wallets").upsert({ address: session.address, onchain_linked_at: now }, { onConflict: "address" });
   if (error) throw new Error(`wallets upsert: ${error.message}`);
   return json({ address: session.address, linkedAt: now });
 });
@@ -42,7 +41,7 @@ export const POST = handle(async (req) => {
 export const DELETE = handle(async (req) => {
   requireSameOrigin(req);
   const session = requireSession(req);
-  const { error } = await getServiceClient().from("wallets").update({ pumpfun_linked_at: null }).eq("address", session.address);
+  const { error } = await getServiceClient().from("wallets").update({ onchain_linked_at: null }).eq("address", session.address);
   if (error) throw new Error(`wallets update: ${error.message}`);
   return json({ address: session.address, linkedAt: null });
 });

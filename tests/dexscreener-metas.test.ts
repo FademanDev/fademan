@@ -1,21 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { DEXSCREENER_BASE } from "@/lib/price/dexscreener";
-import { fetchTrendingPumpfunCandidates, isPumpfunOrigin, parseMetaPairs, parseTrendingMetas } from "@/lib/tokens/dexscreener-metas";
-import { addr } from "./helpers/solana";
+import { fetchTrendingCandidates, parseMetaPairs, parseTrendingMetas } from "@/lib/tokens/dexscreener-metas";
+import { toChecksum } from "@/lib/auth/address";
+import { addr } from "./helpers/evm";
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/dexscreener/${name}`, import.meta.url), "utf8"));
-
-describe("isPumpfunOrigin", () => {
-  it("mint suffix `pump` (exact case) or pump.fun / PumpSwap dexId", () => {
-    expect(isPumpfunOrigin("GMzuntWYJLpNuCizrSR7ZXggiMdDzTNiEmSNHHunpump", "raydium")).toBe(true);
-    expect(isPumpfunOrigin(addr(1), "pumpswap")).toBe(true);
-    expect(isPumpfunOrigin(addr(1), "pumpfun")).toBe(true);
-    expect(isPumpfunOrigin(addr(1), "raydium")).toBe(false);
-    expect(isPumpfunOrigin("GMzuntWYJLpNuCizrSR7ZXggiMdDzTNiEmSNHHunPUMP", "raydium")).toBe(false);
-    expect(isPumpfunOrigin(addr(1), undefined)).toBe(false);
-  });
-});
+const SLUG = "robinhood";
 
 describe("parseTrendingMetas", () => {
   it("reads the saved public response: unique slugs in order, capped", () => {
@@ -33,37 +24,39 @@ describe("parseTrendingMetas", () => {
 });
 
 describe("parseMetaPairs", () => {
-  it("keeps Solana pump.fun-origin base tokens only (saved public response)", () => {
-    const body = fixture("meta-x402.json") as { pairs: { chainId: string; dexId: string; baseToken: { address: string } }[] };
-    const out = parseMetaPairs(body);
-    expect(out.length).toBeGreaterThan(0);
-    for (const c of out) {
-      const pair = body.pairs.find((p) => p.baseToken.address === c.mint);
-      expect(pair?.chainId).toBe("solana");
-      expect(isPumpfunOrigin(c.mint, pair?.dexId)).toBe(true);
-    }
-    const nonPump = body.pairs.filter((p) => p.chainId === "solana" && !isPumpfunOrigin(p.baseToken.address, p.dexId));
-    expect(nonPump.length).toBeGreaterThan(0); // the fixture really has raydium non-pump tokens that are dropped
-    for (const p of nonPump) expect(out.map((c) => c.mint)).not.toContain(p.baseToken.address);
-    expect(new Set(out.map((c) => c.mint)).size).toBe(out.length);
+  it("keeps the base tokens of pairs on our chain only, lowercased (saved public response)", () => {
+    const body = fixture("meta-cat.json") as { pairs: { chainId: string; baseToken: { address: string } }[] };
+    const ours = body.pairs.filter((p) => p.chainId === SLUG);
+    expect(ours.length).toBeGreaterThan(0);
+    expect(body.pairs.some((p) => p.chainId === "solana")).toBe(true); // the fixture really has other chains that are dropped
+    const out = parseMetaPairs(body, SLUG);
+    expect(out.map((c) => c.mint).sort()).toEqual([...new Set(ours.map((p) => p.baseToken.address.toLowerCase()))].sort());
+    for (const c of out) expect(c.mint).toMatch(/^0x[0-9a-f]{40}$/);
+    // DexScreener sends EIP-55; the database CHECK only takes lowercase
+    expect(ours.some((p) => p.baseToken.address !== p.baseToken.address.toLowerCase())).toBe(true);
   });
-  it("other chains are ignored; no pairs array → throws", () => {
-    const evm = { pairs: [{ chainId: "robinhood", dexId: "pumpswap", baseToken: { address: "0xabcpump", symbol: "E" } }] };
-    expect(parseMetaPairs(evm)).toEqual([]);
-    expect(() => parseMetaPairs({})).toThrow(/pairs array expected/);
-    expect(() => parseMetaPairs(null)).toThrow(/pairs array expected/);
+  it("no pump.fun-origin rule on this chain: any dex counts", () => {
+    const A = addr(0xa1);
+    const body = { pairs: [{ chainId: SLUG, dexId: "uniswap", baseToken: { address: toChecksum(A), symbol: " AAA " } }, { chainId: SLUG, dexId: "aero", baseToken: { address: A, symbol: "dup" } }] };
+    expect(parseMetaPairs(body, SLUG)).toEqual([{ mint: A, symbol: "AAA" }]);
+  });
+  it("other chains and malformed addresses are ignored; no pairs array → throws", () => {
+    const body = { pairs: [{ chainId: "solana", baseToken: { address: "GMzuntWYJLpNuCizrSR7ZXggiMdDzTNiEmSNHHunpump", symbol: "S" } }, { chainId: SLUG, baseToken: { address: "0xabc", symbol: "E" } }, { chainId: SLUG, baseToken: {} }] };
+    expect(parseMetaPairs(body, SLUG)).toEqual([]);
+    expect(() => parseMetaPairs({}, SLUG)).toThrow(/pairs array expected/);
+    expect(() => parseMetaPairs(null, SLUG)).toThrow(/pairs array expected/);
   });
 });
 
-describe("fetchTrendingPumpfunCandidates", () => {
+describe("fetchTrendingCandidates", () => {
   it("trending → each meta (no API key), merged and unique", async () => {
     const MINT = addr(5);
     const fetchImpl = vi.fn(async (url: string | URL | Request) => {
       const u = String(url);
       if (u === `${DEXSCREENER_BASE}/metas/trending/v1`) return new Response(JSON.stringify([{ slug: "cat" }, { slug: "dog" }]), { status: 200 });
-      return new Response(JSON.stringify({ pairs: [{ chainId: "solana", dexId: "pumpswap", baseToken: { address: MINT, symbol: "M" } }] }), { status: 200 });
+      return new Response(JSON.stringify({ pairs: [{ chainId: SLUG, dexId: "uniswap", baseToken: { address: toChecksum(MINT), symbol: "M" } }] }), { status: 200 });
     });
-    const r = await fetchTrendingPumpfunCandidates(10, fetchImpl as unknown as typeof fetch);
+    const r = await fetchTrendingCandidates(SLUG, 10, fetchImpl as unknown as typeof fetch);
     expect(r.metas).toEqual(["cat", "dog"]);
     expect(r.candidates).toEqual([{ mint: MINT, symbol: "M" }]);
     expect(fetchImpl.mock.calls.map((c) => String(c[0]))).toContain(`${DEXSCREENER_BASE}/metas/meta/v1/dog`);
@@ -73,6 +66,6 @@ describe("fetchTrendingPumpfunCandidates", () => {
   it("one failing meta fails the whole source", async () => {
     const fetchImpl = (async (url: string | URL | Request) =>
       String(url).endsWith("/trending/v1") ? new Response(JSON.stringify([{ slug: "cat" }]), { status: 200 }) : new Response("", { status: 503 })) as unknown as typeof fetch;
-    await expect(fetchTrendingPumpfunCandidates(10, fetchImpl)).rejects.toThrow(/HTTP 503/);
+    await expect(fetchTrendingCandidates(SLUG, 10, fetchImpl)).rejects.toThrow(/HTTP 503/);
   });
 });

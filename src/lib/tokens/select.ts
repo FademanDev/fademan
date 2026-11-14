@@ -61,7 +61,9 @@ export function cleanSymbol(s: string | null | undefined): string | null {
 }
 
 /**
- * Filters candidates (deduplicated by exact mint) and keeps the top `rules.max` by liquidity (ties: mint ascending).
+ * Filters candidates (deduplicated by LOWERCASE address: the same token in EIP-55 and lowercase form is one token) and
+ * keeps the top `rules.max` by liquidity (ties: address ascending). `markets`, `existing` and `excludedMints` are
+ * expected with lowercase keys (the database and the DexScreener adapter both give that).
  * Order of checks: excluded ($FADE, quote mints) → blocked → manual row → market → symbol → liquidity → age.
  */
 export function selectAutoTokens(input: {
@@ -83,7 +85,7 @@ export function selectAutoTokens(input: {
   const passing: SelectedToken[] = [];
 
   for (const c of candidates) {
-    const mint = c.mint.trim();
+    const mint = c.mint.trim().toLowerCase();
     if (!mint || seen.has(mint)) continue;
     seen.add(mint);
     if (excludedMints.has(mint)) { bump("excluded_mint"); continue; }
