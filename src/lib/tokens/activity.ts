@@ -1,7 +1,7 @@
 /**
- * Candidate source `activity` for the automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md v0.4 §3):
- * mints players called or bought (desk, imported buys, callouts) in the last AUTO_TOKEN_ACTIVITY_DAYS.
- * No pump.fun-origin requirement; the liquidity/age/blocklist filters still apply. Empty before anyone plays.
+ * Candidate source `activity` for the automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md §3):
+ * tokens players called or bought (desk, imported buys) in the last AUTO_TOKEN_ACTIVITY_DAYS.
+ * The liquidity/age/blocklist filters still apply. Empty before anyone plays.
  */
 import "server-only";
 import { getServiceClient } from "@/lib/supabase/server";

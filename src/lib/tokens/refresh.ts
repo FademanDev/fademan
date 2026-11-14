@@ -1,5 +1,5 @@
 /**
- * Automatic Call Desk token list job (cron /api/cron/refresh-tokens, daily 00:10 UTC; docs/PLAN-AUTO-TOKEN-LIST.md v0.4).
+ * Automatic Call Desk token list job (cron /api/cron/refresh-tokens, daily 00:10 UTC; docs/PLAN-AUTO-TOKEN-LIST.md).
  * Flow: candidates per enabled source → DexScreener market data → selectAutoTokens (pure) → planTokenWrites (pure)
  * → guarded writes to token_rules. Any source or market failure throws BEFORE the first write, so yesterday's list
  * stays in force (no token is removed because a source broke). Manual rows and blocked rows are never touched.
@@ -8,8 +8,8 @@ import "server-only";
 import { getEnv } from "@/lib/env";
 import { getServiceClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/log";
-import { fetchDexScreenerMarkets, fetchDexScreenerTokenPairs, type TokenMarketSummary } from "@/lib/price/dexscreener";
-import { QUOTE_MINTS } from "@/lib/callouts/buys";
+import { dexScreenerSlug, fetchDexScreenerMarkets, fetchDexScreenerTokenPairs, type TokenMarketSummary } from "@/lib/price/dexscreener";
+import { quoteTokensFor } from "@/lib/chain/quote-tokens";
 import {
   AUTO_TOKEN_ACTIVITY_DAYS,
   AUTO_TOKEN_AGE_RECHECK_MAX,
@@ -18,7 +18,7 @@ import {
   AUTO_TOKEN_MIN_AGE_HOURS,
   AUTO_TOKEN_MIN_LIQUIDITY_USD,
 } from "@/lib/rules";
-import { fetchTrendingPumpfunCandidates, type TokenCandidate } from "@/lib/tokens/dexscreener-metas";
+import { fetchTrendingCandidates, type TokenCandidate } from "@/lib/tokens/dexscreener-metas";
 import { fetchActivityCandidates } from "@/lib/tokens/activity";
 import { planTokenWrites, selectAutoTokens, type AutoCandidate, type AutoSelection, type TokenRuleState } from "@/lib/tokens/select";
 import type { TokenListSourceName } from "@/lib/env-types";
@@ -54,27 +54,27 @@ export async function runTokenRefresh(now: Date, fetchImpl: typeof fetch = fetch
   const candidates: AutoCandidate[] = [];
   const add = (origin: TokenListSourceName, list: TokenCandidate[]) => {
     summary.candidates[origin] = list.length;
-    for (const c of list) candidates.push({ mint: c.mint, symbol: c.symbol, origin });
+    for (const c of list) candidates.push({ mint: c.mint.toLowerCase(), symbol: c.symbol, origin });
   };
   if (env.tokenListSources.includes("dexscreener")) {
-    const { metas, candidates: list } = await fetchTrendingPumpfunCandidates(AUTO_TOKEN_META_LIMIT, fetchImpl);
+    const { metas, candidates: list } = await fetchTrendingCandidates(dexScreenerSlug(env.chainId), AUTO_TOKEN_META_LIMIT, fetchImpl);
     summary.metas = metas;
     add("dexscreener", list);
   }
   if (env.tokenListSources.includes("activity")) add("activity", await fetchActivityCandidates(now, AUTO_TOKEN_ACTIVITY_DAYS));
 
-  // 2. Current rules + market data (skip mints that can never qualify, to save requests).
+  // 2. Current rules + market data (skip tokens that can never qualify, to save requests). All addresses lowercase.
   const existing = await readTokenRules();
-  const excludedMints = new Set<string>(QUOTE_MINTS);
-  if (env.fadeMint) excludedMints.add(env.fadeMint);
+  const excludedMints = new Set<string>(quoteTokensFor(env.chainId));
+  if (env.fadeToken) excludedMints.add(env.fadeToken.toLowerCase());
   const skipFetch = new Set(existing.filter((r) => r.blocked || r.managed === "manual").map((r) => r.mint));
   const toQuote = [...new Set(candidates.map((c) => c.mint))].filter((m) => !excludedMints.has(m) && !skipFetch.has(m));
-  const markets = new Map<string, TokenMarketSummary>(await fetchDexScreenerMarkets(toQuote, fetchImpl));
+  const markets = new Map<string, TokenMarketSummary>(await fetchDexScreenerMarkets(env.chainId, toQuote, fetchImpl));
 
   // pairCreatedAt missing but liquid enough → re-check every pair of the mint (bounded).
   const recheck = [...markets].filter(([, m]) => m.pairCreatedAt === null && m.liqUsd >= AUTO_TOKEN_MIN_LIQUIDITY_USD).slice(0, AUTO_TOKEN_AGE_RECHECK_MAX);
   for (const [mint, m] of recheck) {
-    const full = await fetchDexScreenerTokenPairs(mint, fetchImpl);
+    const full = await fetchDexScreenerTokenPairs(env.chainId, mint, fetchImpl);
     summary.ageRechecks += 1;
     if (full?.pairCreatedAt != null) markets.set(mint, { ...m, pairCreatedAt: full.pairCreatedAt });
   }

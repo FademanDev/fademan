@@ -70,7 +70,7 @@ export async function createCall(input: NewCallInput): Promise<CreatedCall> {
   if (deskClosed(env)) throw new ApiError(403, "desk_closed", MSG.desk_closed);
   const rule = await getTokenRule(input.mint);
   const symbol = rule?.symbol ?? shortAddress(input.mint);
-  if (env.fadeMint && input.mint === env.fadeMint) throw new ApiError(400, "token_is_fade", MSG.token_is_fade);
+  if (env.fadeToken && input.mint.toLowerCase() === env.fadeToken) throw new ApiError(400, "token_is_fade", MSG.token_is_fade);
   if (!rule || !rule.allowed) throw new ApiError(400, "token_not_open", MSG.token_not_open(symbol));
   if (rule.blocked) throw new ApiError(400, "token_blocked", MSG.token_excluded(symbol));
 

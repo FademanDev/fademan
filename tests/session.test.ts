@@ -28,6 +28,14 @@ describe("session token (HMAC, R3)", () => {
     expect(verifySessionToken("garbage", secret)).toBeNull();
     expect(verifySessionToken(null, secret)).toBeNull();
   });
+  it("a correctly signed cookie from the Solana edition (base58 address) or with a mixed-case address is refused", () => {
+    // same secret, valid HMAC, not expired: only the address form differs
+    for (const old of ["7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "0xD8dA6BF26964aF9D7eEd9e03E53415D37aA96045", "0x1234"]) {
+      const token = createSessionToken(old, secret, now);
+      expect(verifySessionToken(token, secret, now)).toBeNull();
+    }
+    expect(verifySessionToken(createSessionToken(addr, secret, now), secret, now)?.address).toBe(addr);
+  });
   it("cookie attributes: httpOnly, SameSite=Lax, Path=/, 7 days, Secure in production only", () => {
     const prod = serializeCookie(SESSION_COOKIE, "t", sessionCookieAttrs(true));
     const dev = serializeCookie(SESSION_COOKIE, "t", sessionCookieAttrs(false));

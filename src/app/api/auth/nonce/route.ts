@@ -10,7 +10,7 @@ import { tryNormalizeAddress } from "@/lib/auth/address";
 
 interface Body {
   address?: unknown;
-  /** Omitted = login. `link_pumpfun` needs a session for the same address (Callouts section). */
+  /** Omitted = login. `link_onchain` needs a session for the same address (Callouts section). */
   purpose?: unknown;
 }
 
@@ -19,9 +19,9 @@ export const POST = handle(async (req) => {
   const body = await readJson<Body>(req);
   const address = tryNormalizeAddress(body.address);
   if (address === null) throw new ApiError(400, "bad_request", "Invalid address.");
-  const purpose = body.purpose === undefined || body.purpose === "login" ? "login" : body.purpose === "link_pumpfun" ? "link_pumpfun" : null;
+  const purpose = body.purpose === undefined || body.purpose === "login" ? "login" : body.purpose === "link_onchain" ? "link_onchain" : null;
   if (purpose === null) throw new ApiError(400, "bad_request", "Invalid purpose.");
-  if (purpose === "link_pumpfun") {
+  if (purpose === "link_onchain") {
     const session = getSession(req);
     if (!session) throw new ApiError(401, "unauthorized", MSG.auth_session_expired);
     if (session.address !== address) throw new ApiError(403, "address_mismatch", MSG.auth_mismatch);
@@ -43,6 +43,6 @@ export const POST = handle(async (req) => {
 
   const issuedAt = issued.toISOString();
   const env = getEnv();
-  const message = buildMessageFor(purpose, { address, uri: env.appUrl, cluster: env.solanaCluster, nonce, issuedAt });
+  const message = buildMessageFor(purpose, { address, uri: env.appUrl, chainId: env.chainId, nonce, issuedAt });
   return json({ nonce, issuedAt, message }, { status: 201 });
 });

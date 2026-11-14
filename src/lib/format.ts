@@ -1,12 +1,12 @@
 /** Display formatting shared by server and client. Pure. */
 
-import { SOLANA_ADDRESS_RE } from "@/lib/auth/address";
+import { EVM_ADDRESS_RE, toChecksum } from "@/lib/auth/address";
 
-/** `7xQp…k3Fa`: base58, 4 + 4 as in the template, case kept. Non-addresses pass through. */
+/** `0xd8dA…6045`: EIP-55 checksum, 6 + 4 (the template's 4…4 base58 form became 6…4 with 0x addresses). Non-addresses pass through. */
 export function shortAddress(address: string): string {
-  const a = address.trim();
-  if (!SOLANA_ADDRESS_RE.test(a)) return address;
-  return `${a.slice(0, 4)}…${a.slice(-4)}`;
+  if (!EVM_ADDRESS_RE.test(address)) return address;
+  const c = toChecksum(address);
+  return `${c.slice(0, 6)}…${c.slice(-4)}`;
 }
 
 export const fmtNum = (n: number): string => n.toLocaleString("en-US");

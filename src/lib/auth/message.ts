@@ -1,87 +1,75 @@
 /**
- * Sign-in / link messages in the exact Sign-In With Solana (SIWS) text format. Phantom treats any message containing
- * "wants you to sign in with your Solana account" as SIWS and hard-blocks it ("cannot be shown due to invalid
- * formatting") unless it follows the spec, so the layout mirrors @solana/wallet-standard-util `createSignInMessageText`:
+ * Sign-in / link messages (Robinhood Chain edition). Nine lines, EIP-4361-like but deliberately NOT EIP-4361: the first
+ * line says "Robinhood Chain account", so wallets treat it as a plain `personal_sign` text (tested by the owner with
+ * Phantom EVM on 2026-11-07). Template lines 396-403 with "Solana" → "Robinhood Chain" (copy decision D5), plus URI and
+ * Chain ID lines (ARCHITECTURE §6.1):
  *
- *   <domain> wants you to sign in with your Solana account:
- *   <address>
+ *   FADEMAN wants you to sign in with your Robinhood Chain account:
+ *   <address, EIP-55>
  *
- *   <statement: one ASCII line>
+ *   <statement: one line>
  *
  *   URI: <uri>
- *   Version: 1
- *   Chain ID: <mainnet|devnet>
+ *   Chain ID: <4663|46630>
  *   Nonce: <nonce>
- *   Issued At: <ISO-8601>
+ *   Issued at: <ISO-8601>
  *
- * The first line carries the bare DOMAIN (host[:port]) of NEXT_PUBLIC_APP_URL, which Phantom checks against the page
- * origin (anti-phishing); owner copy exception 2026-11-10 (template said "FADEMAN wants you…"). The server REBUILDS
- * this text from stored data and compares it byte-for-byte with what the client signed. Pure, client-safe.
+ * The server REBUILDS this text from stored data and compares it byte-for-byte with what the client signed, so a client
+ * cannot slip extra text into a signed message, and the chain id is pinned. Pure, client-safe.
  */
+import { toChecksum } from "@/lib/auth/address";
 import type { NoncePurpose } from "@/types/domain";
 
-/** Login statement [ASUMSI]. Single line, ASCII (SIWS). */
+export const SIGN_IN_HEADER = "FADEMAN wants you to sign in with your Robinhood Chain account:";
+/** Login statement [ASUMSI]. */
 export const STATEMENT = "Sign in to FADEMAN. No transaction, no approval.";
-/** Link statement: template lines 399-400 joined into one line (SIWS allows one statement line). */
-export const LINK_STATEMENT = "Link this wallet's pump.fun callouts to FADEMAN. Only callouts posted after this signature count.";
-export const SIWS_VERSION = "1";
+/** Link statement (owner-approved copy 2026-11-14, [ASUMSI] until Bimo confirms): buys from the wallet become UP calls. */
+export const LINK_STATEMENT = "Count this wallet's buys on Robinhood Chain as UP calls on FADEMAN. Only buys after this signature count.";
 
 export interface SignMessageInput {
-  /** base58 address, exactly as connected. */
+  /** Any case; rendered as EIP-55 checksum (what wallets show). */
   address: string;
   /** App origin, e.g. https://thefademan.lol (from NEXT_PUBLIC_APP_URL). */
   uri: string;
-  /** Target cluster (NEXT_PUBLIC_SOLANA_CLUSTER): "mainnet-beta" | "devnet". */
-  cluster: string;
+  /** Target chain id (CHAIN_ID). */
+  chainId: number;
   nonce: string;
   /** ISO-8601 UTC, exactly as stored in auth_nonces.issued_at. */
   issuedAt: string;
 }
 
-/** Bare domain (host[:port]) of the app origin, as SIWS and Phantom expect on the first line. */
-export function siwsDomain(uri: string): string {
-  try {
-    return new URL(uri).host;
-  } catch {
-    return uri.replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
-  }
-}
-
-/** SIWS chain id for a cluster: mainnet-beta → "mainnet", devnet → "devnet". */
-export function siwsChainId(cluster: string): string {
-  return cluster === "mainnet-beta" ? "mainnet" : cluster;
-}
-
-export function signInHeader(uri: string): string {
-  return `${siwsDomain(uri)} wants you to sign in with your Solana account:`;
-}
-
-function frame(input: SignMessageInput, statement: string): string {
+/** Lines of the frame with free-form address/nonce/time texts, shared by the builders and the UI preview. */
+export function messageLines(statement: string, parts: { address: string; uri: string; chainId: string; nonce: string; issuedAt: string }): string[] {
   return [
-    signInHeader(input.uri),
-    input.address,
+    SIGN_IN_HEADER,
+    parts.address,
     "",
     statement,
     "",
-    `URI: ${input.uri}`,
-    `Version: ${SIWS_VERSION}`,
-    `Chain ID: ${siwsChainId(input.cluster)}`,
-    `Nonce: ${input.nonce}`,
-    `Issued At: ${input.issuedAt}`,
-  ].join("\n");
+    `URI: ${parts.uri}`,
+    `Chain ID: ${parts.chainId}`,
+    `Nonce: ${parts.nonce}`,
+    `Issued at: ${parts.issuedAt}`,
+  ];
+}
+
+function frame(input: SignMessageInput, statement: string): string {
+  return messageLines(statement, {
+    address: toChecksum(input.address), uri: input.uri, chainId: String(input.chainId), nonce: input.nonce, issuedAt: input.issuedAt,
+  }).join("\n");
 }
 
 export function buildSignMessage(input: SignMessageInput): string {
   return frame(input, STATEMENT);
 }
 
-/** Message signed to link callouts and buys (purpose `link_pumpfun`). */
+/** Message signed to link the wallet's buys (purpose `link_onchain`). Same frame as sign-in, different statement. */
 export function buildLinkMessage(input: SignMessageInput): string {
   return frame(input, LINK_STATEMENT);
 }
 
 export function buildMessageFor(purpose: NoncePurpose, input: SignMessageInput): string {
-  return purpose === "link_pumpfun" ? buildLinkMessage(input) : buildSignMessage(input);
+  return purpose === "link_onchain" ? buildLinkMessage(input) : buildSignMessage(input);
 }
 
 /** Server-side check: the message the client claims to have signed must equal the rebuilt one. */

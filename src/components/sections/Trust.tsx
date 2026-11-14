@@ -1,16 +1,16 @@
 /** Trust the desk (v2 UI 2026-11-10, fademan-v2.html lines 3357-3435). Static copy describing how the server
- *  already works (signed nonces, server-side prices, locked calls, idempotent payouts, dry-run → devnet → mainnet). */
+ *  already works (signed nonces, server-side prices, locked calls, idempotent payouts, dry-run → testnet → mainnet). */
 import { Mascot } from "@/components/mascot/Mascot";
 import { ALT } from "@/components/mascot/poses";
 import { Reveal, RevealGroup } from "@/components/ui/Reveal";
 import { revealIndex } from "@/lib/motion";
 
 const CHECKS: Array<[string, string]> = [
-  ["You sign, the server verifies.", "Every action is a signed Solana message with a one-time nonce. No transaction, no token approval, nothing to drain."],
+  ["You sign, the server verifies.", "Every action is a signed Robinhood Chain message with a one-time nonce. No transaction, no token approval, nothing to drain."],
   ["Prices come from the server, never the client.", "Market cap at submit and at T+24h are fetched server-side. Your browser only sends the call."],
   ["Calls lock the moment they're in.", "No edits, no deletes, no backdating. Imported callouts only count from the moment you link."],
   ["Payouts are idempotent and public.", "Each day and wallet is paid once. Every transfer status and tx hash is recorded and viewable."],
-  ["Dry-run, devnet, then mainnet.", "The distribution job graduates through three modes before it touches the real pool."],
+  ["Dry-run, testnet, then mainnet.", "The distribution job graduates through three modes before it touches the real pool."],
 ];
 
 export function Trust() {

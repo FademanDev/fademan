@@ -30,7 +30,7 @@ export interface StoredNonce {
 
 export type NonceCheck = "ok" | "used" | "expired" | "address_mismatch" | "purpose_mismatch";
 
-/** Validity of a stored nonce for a verify attempt at `now`. A nonce issued for another purpose (login vs link) is refused. Addresses compare exactly (base58). */
+/** Validity of a stored nonce for a verify attempt at `now`. A nonce issued for another purpose (login vs link) is refused. */
 export function checkNonce(stored: StoredNonce, claim: { address: string; purpose?: NoncePurpose }, now: Date): NonceCheck {
   if (stored.usedAt !== null) return "used";
   if (new Date(stored.expiresAt).getTime() <= now.getTime()) return "expired";

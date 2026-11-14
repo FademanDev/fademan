@@ -46,8 +46,8 @@ describe("buildSnapshot", () => {
     const rows = buildSnapshot("2026-11-04", [w(1, 4), w(2, 5)], [], { payoutMode: "dry_run" });
     expect(rows.map((r) => r.address)).toEqual(["W02"]);
   });
-  it("pending in devnet/mainnet, dry_run in dry_run", () => {
-    expect(buildSnapshot("d", [w(1, 5)], [], { payoutMode: "devnet" })[0].payout_status).toBe("pending");
+  it("pending in testnet/mainnet, dry_run in dry_run", () => {
+    expect(buildSnapshot("d", [w(1, 5)], [], { payoutMode: "testnet" })[0].payout_status).toBe("pending");
     expect(buildSnapshot("d", [w(1, 5)], [], { payoutMode: "dry_run" })[0].payout_status).toBe("dry_run");
   });
   it("is deterministic: the same input yields identical rows (idempotent snapshot)", () => {
@@ -93,13 +93,15 @@ describe("payout state machine (ARCHITECTURE §4.10)", () => {
   });
   it("failures and bounded retries", () => {
     expect(payoutTransition("pending", "send_failed", 1)).toBe("failed");
-    expect(payoutTransition("sent", "expired", 1)).toBe("failed");
+    expect(payoutTransition("sent", "confirm_timeout", 1)).toBe("failed");
     expect(payoutTransition("sent", "reverted", 1)).toBe("failed");
+    expect(payoutTransition("sent", "nonce_conflict", 1)).toBe("failed");
     expect(payoutTransition("sent", "rebroadcast", 1)).toBe("sent");
     expect(payoutTransition("failed", "retry", PAYOUT_MAX_ATTEMPTS - 1, "send")).toBe("pending");
     expect(payoutTransition("failed", "retry", 1, "reverted")).toBe("pending");
     expect(() => payoutTransition("failed", "retry", PAYOUT_MAX_ATTEMPTS, "send")).toThrow();
-    expect(payoutTransition("failed", "retry", 0, "expired")).toBe("pending");
+    expect(() => payoutTransition("failed", "retry", 0, "timeout")).toThrow();
+    expect(() => payoutTransition("failed", "retry", 0, "nonce_conflict")).toThrow();
     expect(() => payoutTransition("failed", "retry", 0)).toThrow();
   });
   it("AC7.1: confirmed and dry_run are terminal; sent is never re-sent", () => {

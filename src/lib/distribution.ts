@@ -77,15 +77,15 @@ export function rawAmount(amount: number, decimals: number): bigint {
   return BigInt(intPart + frac);
 }
 
-export type PayoutEvent = "send_ok" | "send_failed" | "confirmed" | "reverted" | "expired" | "rebroadcast" | "retry";
+export type PayoutEvent = "send_ok" | "send_failed" | "confirmed" | "reverted" | "nonce_conflict" | "rebroadcast" | "confirm_timeout" | "retry";
 
-/** Fail kinds that may go back to pending (ADR-19, Solana): each one is provably off chain, so a new transaction is safe. */
-export const RETRYABLE_FAIL_KINDS: readonly PayoutFailKind[] = ["send", "reverted", "expired"];
+/** Fail kinds that may go back to pending (ADR-13). `timeout` and `nonce_conflict` are terminal. */
+export const RETRYABLE_FAIL_KINDS: readonly PayoutFailKind[] = ["send", "reverted"];
 
 /**
  * pending → sent (send_ok) | failed (send_failed)
- * sent → sent (rebroadcast, same raw tx while its blockhash is valid) | confirmed (confirmed) | failed (reverted | expired)
- * failed → pending (retry while attempts < PAYOUT_MAX_ATTEMPTS)
+ * sent → sent (rebroadcast, same raw tx) | confirmed (confirmed) | failed (reverted | nonce_conflict | confirm_timeout)
+ * failed → pending (retry, only for fail_kind send|reverted and while attempts < PAYOUT_MAX_ATTEMPTS)
  * confirmed, dry_run → terminal
  */
 export function payoutTransition(status: PayoutStatus, event: PayoutEvent, attempts: number, failKind: PayoutFailKind | null = null): PayoutStatus {
@@ -97,7 +97,7 @@ export function payoutTransition(status: PayoutStatus, event: PayoutEvent, attem
     case "sent":
       if (event === "confirmed") return "confirmed";
       if (event === "rebroadcast") return "sent";
-      if (event === "reverted" || event === "expired") return "failed";
+      if (event === "reverted" || event === "nonce_conflict" || event === "confirm_timeout") return "failed";
       break;
     case "failed":
       if (event === "retry" && failKind !== null && RETRYABLE_FAIL_KINDS.includes(failKind) && attempts < PAYOUT_MAX_ATTEMPTS) return "pending";

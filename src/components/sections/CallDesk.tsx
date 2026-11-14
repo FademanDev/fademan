@@ -81,7 +81,7 @@ export function CallDesk() {
   }, [stampKey]);
 
   // Pre-launch: no $FADE contract configured → the desk is closed for everyone (server answers `desk_closed` too).
-  const preLaunch = !getPublicEnv().fadeMint;
+  const preLaunch = !getPublicEnv().fadeToken;
   const gated = preLaunch || s.status !== "authed";
   const gateText = preLaunch ? MSG.desk_closed : s.status === "connected" ? MSG.desk_gated_nosession : MSG.desk_gated_anon;
 

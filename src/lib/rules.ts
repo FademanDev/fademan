@@ -75,14 +75,30 @@ export const RATE_LIMITS = {
 export type RateLimitKey = keyof typeof RATE_LIMITS;
 
 /**
- * Outside call import (F6, Solana edition 2026-11-09): pump.fun callouts (dormant) and buys from linked wallets.
- * The import cron runs every IMPORT_INTERVAL_MIN; a callout/buy older than IMPORT_MAX_LAG_MIN when first seen is skipped,
+ * Outside call import (F6; Robinhood Chain edition 2026-11-14): buys from linked wallets, read from the chain RPC.
+ * The import cron runs every IMPORT_INTERVAL_MIN; a buy older than IMPORT_MAX_LAG_MIN when first seen is skipped,
  * because mc_start is read at import time (DexScreener has no historical market cap). TODO(decision): T3 [ASUMSI]
  */
 export const IMPORT_INTERVAL_MIN = 15;
 export const IMPORT_MAX_LAG_MIN = 60;
 /** /api/stats flags the import as degraded when no successful run happened for this long. [ASUMSI] */
 export const IMPORT_DEGRADED_AFTER_MIN = 60;
+
+/**
+ * RPC log scan of the buy import (src/lib/callouts/rpc.ts). The public Robinhood RPC accepts `eth_getLogs` without an
+ * address filter over at most 30,000 blocks (checked 2026-11-14; ≈31,000 blocks per hour at that time). Other providers
+ * have other limits, so a refused range is halved down to the minimum. All [ASUMSI].
+ */
+export const IMPORT_RPC_CHUNK_BLOCKS = 20_000;
+export const IMPORT_RPC_MIN_CHUNK_BLOCKS = 500;
+/** Chunks walked back from the latest block per run; a longer window is cut short with a warning. */
+export const IMPORT_RPC_MAX_CHUNKS = 12;
+/** Linked wallets OR-ed into one `eth_getLogs` recipient filter. */
+export const IMPORT_RPC_WALLETS_PER_QUERY = 100;
+/** Transactions inspected per run (newest first); the rest is logged and left for the next run. */
+export const IMPORT_RPC_MAX_TX = 100;
+/** Receipts read in parallel. Sequential reads took ≈0.6 s per transaction on the public RPC (measured 2026-11-14). */
+export const IMPORT_RPC_CONCURRENCY = 8;
 
 /** A buy from a linked wallet counts as an UP call only from this USD value: filters dust/bot swaps that would eat the 5 daily calls (owner: $25 on 2026-11-09, lowered to $5 on 2026-11-10). TODO(decision): T3 */
 export const MIN_BUY_USD = 5;

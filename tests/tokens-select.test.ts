@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cleanSymbol, planTokenWrites, selectAutoTokens, type AutoCandidate, type TokenRuleState } from "@/lib/tokens/select";
 import type { TokenMarketSummary } from "@/lib/price/dexscreener";
 import { AUTO_TOKEN_MAX, AUTO_TOKEN_MIN_AGE_HOURS, AUTO_TOKEN_MIN_LIQUIDITY_USD } from "@/lib/rules";
-import { addr } from "./helpers/solana";
+import { addr } from "./helpers/evm";
+import { toChecksum } from "@/lib/auth/address";
 
 const NOW = new Date("2026-11-10T00:10:00Z");
 const DAY = 86_400_000;
@@ -48,11 +49,14 @@ describe("selectAutoTokens", () => {
     expect(cleanSymbol("🐸🐸")).toBe("🐸🐸");
   });
 
-  it("deduplicates by exact mint across sources (base58 is case-sensitive)", () => {
-    const lower = A.toLowerCase();
-    const s = run([cand(A), cand(A, "activity"), cand(` ${A} `)], [[A, mkt(20_000)], [lower, mkt(9e9)]]);
-    expect(s.selected.map((t) => t.mint)).toEqual([A]);
-    expect(run([cand(lower)], [[A, mkt(20_000)]]).skipped).toEqual({ no_market: 1 });
+  it("deduplicates across sources by lowercase address (EIP-55 and lowercase are one token)", () => {
+    const X = addr(0xab); // has letters, so its EIP-55 form differs from the lowercase one
+    const mixed = toChecksum(X);
+    expect(mixed).not.toBe(X);
+    const s = run([cand(X), cand(mixed, "activity"), cand(` ${X} `)], [[X, mkt(20_000)]]);
+    expect(s.selected.map((t) => t.mint)).toEqual([X]);
+    expect(run([cand(mixed)], [[X, mkt(20_000)]]).selected.map((t) => t.mint)).toEqual([X]);
+    expect(run([cand(mixed)], [[X, mkt(20_000)]], [], [X]).skipped).toEqual({ excluded_mint: 1 });
   });
 
   it("keeps the top `max` by liquidity, ties by mint", () => {

@@ -1,5 +1,5 @@
 /**
- * Outside call import job (cron /api/cron/import-callouts, every IMPORT_INTERVAL_MIN): Helius buys and pump.fun callouts.
+ * Outside call import job (cron /api/cron/import-callouts, every IMPORT_INTERVAL_MIN): buys from linked wallets (chain RPC).
  * Flow per source: linked wallets → source.fetch → normalise → drop already-imported refs → precheck (pure)
  * → hold + market → finalizeImport (pure) → insert_call (atomic daily limit, 24h token cooldown, liquidity → excluded).
  * Never throws for a single bad callout; a source-level failure is reported in the summary and fails the job.
@@ -41,10 +41,10 @@ const bump = (s: SourceSummary, reason: ImportSkip) => {
 };
 
 async function linkedWallets(): Promise<Map<string, Date>> {
-  const { data, error } = await getServiceClient().from("wallets").select("address, pumpfun_linked_at").not("pumpfun_linked_at", "is", null);
+  const { data, error } = await getServiceClient().from("wallets").select("address, onchain_linked_at").not("onchain_linked_at", "is", null);
   if (error) throw new Error(`wallets select: ${error.message}`);
   const out = new Map<string, Date>();
-  for (const r of (data ?? []) as { address: string; pumpfun_linked_at: string }[]) out.set(r.address, new Date(r.pumpfun_linked_at));
+  for (const r of (data ?? []) as { address: string; onchain_linked_at: string }[]) out.set(r.address.toLowerCase(), new Date(r.onchain_linked_at));
   return out;
 }
 
@@ -85,7 +85,7 @@ async function importFrom(name: CalloutSourceName, linked: Map<string, Date>, no
       bump(summary, "duplicate");
       continue;
     }
-    const pre = precheckCallout(c, { linkedAt: linked.get(c.wallet) ?? null, now, fadeMint: env.fadeMint, rule: { blocked: blocked.has(c.token) } });
+    const pre = precheckCallout(c, { linkedAt: linked.get(c.wallet) ?? null, now, fadeToken: env.fadeToken, rule: { blocked: blocked.has(c.token) } });
     if (pre) {
       bump(summary, pre);
       continue;

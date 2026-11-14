@@ -3,18 +3,14 @@
 export type Direction = "up" | "down";
 export type CallResult = "open" | "right" | "wrong" | "void" | "excluded" | "disqualified";
 /**
- * Solana edition (2026-11-09): `pumpfun` = pump.fun callouts (brief F6, dormant while pump.fun blocks servers);
- * `onchain` = buys from a linked wallet read through Helius (owner decision 2026-11-09).
+ * Robinhood Chain edition v2 (2026-11-14): `onchain` = buys from a linked wallet read from the chain RPC
+ * (ERC-20 Transfer logs). pump.fun and Axiom sources do not exist on this chain.
  */
-export type CallSource = "desk" | "pumpfun" | "onchain";
-export type NoncePurpose = "login" | "link_pumpfun";
+export type CallSource = "desk" | "onchain";
+export type NoncePurpose = "login" | "link_onchain";
 export type PayoutStatus = "pending" | "sent" | "confirmed" | "failed" | "dry_run";
-/**
- * Why a payout is `failed` (Solana, blockhash-bound): `send` = could not sign/build; `reverted` = landed with an error
- * (fee spent, no transfer); `expired` = the blockhash expired and the transaction is provably not on chain. All three are
- * retryable with a NEW transaction, because none of them can still land.
- */
-export type PayoutFailKind = "send" | "reverted" | "expired";
+/** Why a payout is `failed` (ADR-15, nonce-bound). `timeout` and `nonce_conflict` are terminal (manual review). */
+export type PayoutFailKind = "send" | "timeout" | "reverted" | "nonce_conflict";
 export type Period = "today" | "week" | "all";
 
 export type MascotPose =

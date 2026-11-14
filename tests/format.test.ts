@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { agoShort, countdown, fmtChange, formatMcShort, settlesIn, shortAddress, utcClock, utcDayTime } from "@/lib/format";
 
 describe("format helpers", () => {
-  it("shortAddress 4…4 for base58 (case kept, as in the template); non-addresses pass through", () => {
-    expect(shortAddress("7xQpAbCdEfGhJKMnPQrStUvWxYz1234567k3Fa")).toBe("7xQp…k3Fa");
+  it("shortAddress 6…4 with EIP-55 checksum; non-addresses pass through", () => {
+    expect(shortAddress("0xd8da6bf26964af9d7eed9e03e53415d37aa96045")).toBe("0xd8dA…6045");
+    expect(shortAddress("0xD8DA6BF26964AF9D7EED9E03E53415D37AA96045")).toBe("0xd8dA…6045");
     expect(shortAddress("short")).toBe("short");
-    expect(shortAddress("0xd8da6bf26964af9d7eed9e03e53415d37aa96045")).toBe("0xd8da6bf26964af9d7eed9e03e53415d37aa96045");
+    expect(shortAddress("7xQpAbCdEfGhIjKlMnOpQrStUvWxYz1234567k3Fa")).toBe("7xQpAbCdEfGhIjKlMnOpQrStUvWxYz1234567k3Fa");
   });
   it("UTC clock, day·time, countdown", () => {
     const d = new Date("2026-11-05T00:41:07Z");

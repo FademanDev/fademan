@@ -10,7 +10,7 @@ import { agoShort, formatMcShort, settlesIn } from "@/lib/format";
 import type { PublicCall } from "@/types/db";
 import type { CallSource } from "@/types/domain";
 
-const SOURCE_LABEL: Record<CallSource, string> = { desk: "Desk", pumpfun: "pump.fun", onchain: "Buy" };
+const SOURCE_LABEL: Record<CallSource, string> = { desk: "Desk", onchain: "Buy" };
 
 export function WalletCalls({ address }: { address: string }) {
   const [calls, setCalls] = useState<PublicCall[] | null>(null);

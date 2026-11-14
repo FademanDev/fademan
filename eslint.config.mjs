@@ -20,6 +20,9 @@ const eslintConfig = defineConfig([
     "public/**",
     // throwaway cloud-DB check scripts (gitignored, not part of the app)
     ".tmp-check/**",
+    // reference exports of older editions (gitignored)
+    ".tmp-solana-ref/**",
+    ".tmp-robinhood-ref/**",
   ]),
   {
     // CLAUDE.md security rule #1: no `process.env.X || "fallback"` anywhere.

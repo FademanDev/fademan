@@ -1,90 +1,123 @@
 /**
- * Buy detection from one parsed Solana transaction (owner decision 2026-11-09: a buy from a linked wallet = an UP call).
- * Pure and unit-tested. A buy is: the wallet SIGNED the transaction (no airdrops or transfers from others), the
- * transaction succeeded, the wallet's balance of a non-quote mint went UP, and in the same transaction the wallet
- * paid with SOL or a stablecoin (its SOL beyond the fee, or a quote mint, went DOWN). Works for any DEX or bonding curve
- * because it only reads balance changes.
+ * Buy detection from one EVM transaction receipt (owner decisions 2026-11-09 / 2026-11-14: a buy from a linked wallet
+ * = an UP call). Pure and unit-tested, including two real mainnet receipts (tests/fixtures/rpc/).
+ *
+ * A buy by `owner` in a transaction:
+ *   1. the transaction succeeded;
+ *   2. only ERC-20 `Transfer` logs count (3 topics, 32-byte amount). ERC-721 uses the same event with 4 topics;
+ *   3. the owner's NET balance of a non-quote token went UP (in minus out, over the whole receipt);
+ *   4. the owner PAID: its net balance of a quote token (WETH, USDG) went DOWN, or the owner sent the transaction
+ *      itself with native ETH (`tx.value > 0`). Nobody can move a wallet's quote tokens without its approval, so the
+ *      quote branch does not need `tx.from`; the ETH branch does (Uniswap v4 pools take native ETH, no WETH log);
+ *   5. the token is not a quote token ($FADE and the blocklist are checked later, in decide.ts).
+ * Airdrops and transfers from other people have no payment and are ignored.
+ *
+ * Known limits [ASUMSI]: native ETH paid from a contract account (smart wallets) is invisible in logs → missed; a
+ * token-to-token swap without a quote leg (e.g. paid with a tokenized stock) → missed; fee-on-transfer tokens may
+ * log more than the wallet received; rebasing is not visible; a payable airdrop claim (`value > 0`) looks like a buy
+ * and is only stopped by MIN_BUY_USD and the liquidity rule.
  */
 import type { ExternalCallout } from "@/lib/callouts/types";
 
-/** Quote mints: paying with these is what makes a token increase a buy. Mint identifiers, not URLs or secrets. */
-export const QUOTE_MINTS: ReadonlySet<string> = new Set([
-  "So11111111111111111111111111111111111111112", // wrapped SOL
-  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC
-  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY2zTV1aEbFiKaS", // USDT
-]);
+/** keccak256("Transfer(address,address,uint256)"). */
+export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 
-interface KeyLike {
-  pubkey: string | { toBase58(): string };
-  signer?: boolean;
-}
-interface TokenBalanceLike {
-  accountIndex: number;
-  mint: string;
-  owner?: string | null;
-  uiTokenAmount: { amount: string; decimals: number };
-}
-/** Subset of a `jsonParsed` transaction (web3.js ParsedTransactionWithMeta or the raw RPC JSON). */
-export interface ParsedTxLike {
-  blockTime?: number | null;
-  transaction: { signatures: string[]; message: { accountKeys: KeyLike[] } };
-  meta: {
-    err: unknown;
-    fee: number;
-    preBalances: number[];
-    postBalances: number[];
-    preTokenBalances?: TokenBalanceLike[] | null;
-    postTokenBalances?: TokenBalanceLike[] | null;
-  } | null;
+export interface ReceiptLogLike {
+  address: string;
+  topics: readonly string[];
+  data: string;
 }
 
-const keyOf = (k: KeyLike): string => (typeof k.pubkey === "string" ? k.pubkey : k.pubkey.toBase58());
+/** Subset of a transaction receipt (viem's formatted receipt or the raw RPC JSON). */
+export interface ReceiptLike {
+  transactionHash: string;
+  from: string;
+  /** viem: "success" | "reverted"; raw RPC: "0x1" | "0x0". */
+  status: string;
+  logs: readonly ReceiptLogLike[];
+}
 
-/** Raw token balance per mint owned by `owner` in one balance list. */
-function ownedByMint(list: TokenBalanceLike[] | null | undefined, owner: string): Map<string, { raw: bigint; decimals: number }> {
-  const out = new Map<string, { raw: bigint; decimals: number }>();
-  for (const b of list ?? []) {
-    if (b.owner !== owner || !/^\d+$/.test(b.uiTokenAmount.amount)) continue;
-    const prev = out.get(b.mint);
-    const raw = BigInt(b.uiTokenAmount.amount);
-    out.set(b.mint, { raw: (prev?.raw ?? 0n) + raw, decimals: b.uiTokenAmount.decimals });
+export interface BuyLeg {
+  /** Token bought, lowercase. */
+  token: string;
+  /** Net amount received, raw units (> 0). */
+  amountRaw: bigint;
+}
+
+const lower = (s: string): string => s.trim().toLowerCase();
+/** 32-byte topic → lowercase 20-byte address; null when the padding is not zero. */
+function topicAddress(topic: string | undefined): string | null {
+  if (typeof topic !== "string" || !/^0x0{24}[0-9a-fA-F]{40}$/.test(topic)) return null;
+  return `0x${topic.slice(26).toLowerCase()}`;
+}
+
+export function receiptSucceeded(r: Pick<ReceiptLike, "status">): boolean {
+  return r.status === "success" || r.status === "0x1";
+}
+
+/** Net ERC-20 balance change of `owner` per token contract over one receipt (lowercase keys). Pure. */
+export function netTokenDeltas(receipt: Pick<ReceiptLike, "logs">, owner: string): Map<string, bigint> {
+  const me = lower(owner);
+  const out = new Map<string, bigint>();
+  for (const log of receipt.logs) {
+    if (log.topics.length !== 3 || lower(log.topics[0] ?? "") !== TRANSFER_TOPIC) continue;
+    if (!/^0x[0-9a-fA-F]{64}$/.test(log.data)) continue;
+    const from = topicAddress(log.topics[1]);
+    const to = topicAddress(log.topics[2]);
+    if (from === null || to === null || from === to) continue;
+    const amount = BigInt(log.data);
+    if (amount === 0n) continue;
+    const token = lower(log.address);
+    if (to === me) out.set(token, (out.get(token) ?? 0n) + amount);
+    if (from === me) out.set(token, (out.get(token) ?? 0n) - amount);
   }
   return out;
 }
 
-/** Buys made by `owner` in `tx`, as call candidates (`ref = signature:mint`, amount in token units). */
-export function detectBuys(tx: ParsedTxLike, owner: string): ExternalCallout[] {
-  const meta = tx.meta;
-  const signature = tx.transaction.signatures[0];
-  if (!meta || meta.err !== null || !signature || typeof tx.blockTime !== "number") return [];
+interface Split {
+  bought: BuyLeg[];
+  paidQuote: boolean;
+}
 
-  const keys = tx.transaction.message.accountKeys;
-  const idx = keys.findIndex((k) => keyOf(k) === owner);
-  if (idx < 0 || keys[idx].signer !== true) return [];
-
-  const pre = ownedByMint(meta.preTokenBalances, owner);
-  const post = ownedByMint(meta.postTokenBalances, owner);
-
-  // Paid with SOL: native balance fell by more than the fee (fee is paid by the first signer only).
-  const lamportsDelta = BigInt(meta.postBalances[idx] ?? 0) - BigInt(meta.preBalances[idx] ?? 0);
-  const feeShare = idx === 0 ? BigInt(meta.fee) : 0n;
-  const paidSol = lamportsDelta + feeShare < 0n;
+function split(receipt: ReceiptLike, owner: string, quoteTokens: ReadonlySet<string>): Split {
+  const bought: BuyLeg[] = [];
   let paidQuote = false;
-  for (const mint of QUOTE_MINTS) {
-    const d = (post.get(mint)?.raw ?? 0n) - (pre.get(mint)?.raw ?? 0n);
-    if (d < 0n) paidQuote = true;
+  for (const [token, delta] of netTokenDeltas(receipt, owner)) {
+    if (quoteTokens.has(token)) {
+      if (delta < 0n) paidQuote = true;
+    } else if (delta > 0n) bought.push({ token, amountRaw: delta });
   }
-  if (!paidSol && !paidQuote) return [];
+  return { bought, paidQuote };
+}
 
-  const out: ExternalCallout[] = [];
-  const postedAt = new Date(tx.blockTime * 1000);
-  for (const [mint, after] of post) {
-    if (QUOTE_MINTS.has(mint)) continue;
-    const before = pre.get(mint)?.raw ?? 0n;
-    const delta = after.raw - before;
-    if (delta <= 0n) continue;
-    const amount = Number(delta) / 10 ** after.decimals;
-    out.push({ ref: `${signature}:${mint}`, wallet: owner, token: mint, postedAt, amount });
-  }
-  return out;
+/**
+ * True when `tx.value` decides the outcome: the owner received a non-quote token, paid no quote token, and sent the
+ * transaction itself. The adapter fetches the transaction only then (saves one RPC call per candidate). Pure.
+ */
+export function needsTxValue(receipt: ReceiptLike, owner: string, quoteTokens: ReadonlySet<string>): boolean {
+  if (!receiptSucceeded(receipt)) return false;
+  const s = split(receipt, owner, quoteTokens);
+  return s.bought.length > 0 && !s.paidQuote && lower(receipt.from) === lower(owner);
+}
+
+/** Buys made by `owner` in this receipt. `valueWei` = tx.value when known (null = not fetched, treated as 0). Pure. */
+export function detectBuys(receipt: ReceiptLike, owner: string, quoteTokens: ReadonlySet<string>, valueWei: bigint | null = null): BuyLeg[] {
+  if (!receiptSucceeded(receipt)) return [];
+  const s = split(receipt, owner, quoteTokens);
+  if (s.bought.length === 0) return [];
+  const paidEth = lower(receipt.from) === lower(owner) && valueWei !== null && valueWei > 0n;
+  return s.paidQuote || paidEth ? s.bought : [];
+}
+
+/** One buy leg → call candidate. `ref = txHash:token` (lowercase); `amount` in token units for the MIN_BUY_USD check. Pure. */
+export function buyToCallout(leg: BuyLeg, ctx: { txHash: string; owner: string; postedAt: Date; decimals: number }): ExternalCallout {
+  if (!Number.isInteger(ctx.decimals) || ctx.decimals < 0 || ctx.decimals > 36) throw new RangeError("invalid decimals");
+  const token = lower(leg.token);
+  return {
+    ref: `${lower(ctx.txHash)}:${token}`,
+    wallet: lower(ctx.owner),
+    token,
+    postedAt: ctx.postedAt,
+    amount: Number(leg.amountRaw) / 10 ** ctx.decimals,
+  };
 }

@@ -1,127 +1,142 @@
 [
  {
-  "chainId": "solana",
-  "dexId": "raydium",
-  "pairAddress": "HMqJNKrVf24mUVgdWC4LjuLxWgMBrGU7HAWLji6hLaJQ",
+  "chainId": "robinhood",
+  "dexId": "uniswap",
+  "labels": [
+   "v3"
+  ],
+  "pairAddress": "0xc4a21f9d6485FC5893DD4A491B320a83DAF4Da1D",
   "baseToken": {
-   "address": "GMzuntWYJLpNuCizrSR7ZXggiMdDzTNiEmSNHHunpump",
-   "name": "Daydreams",
-   "symbol": "dreams"
+   "address": "0x2E8c31162b855A2ffa90F6F8634643Ad6F111e18",
+   "name": "Artificial Inu",
+   "symbol": "AI"
   },
   "quoteToken": {
-   "address": "So11111111111111111111111111111111111111112",
-   "name": "Wrapped SOL",
-   "symbol": "SOL"
+   "address": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+   "name": "WETH",
+   "symbol": "WETH"
   },
-  "priceNative": "0.00002881",
-  "priceUsd": "0.002489",
+  "priceNative": "0.00001228",
+  "priceUsd": "0.02333",
   "liquidity": {
-   "usd": 302282.91,
-   "base": 60783178,
-   "quote": 1747.1472
+   "usd": 107390.89,
+   "base": 3517530,
+   "quote": 13.326
   },
-  "fdv": 2489094,
-  "marketCap": 2489094,
-  "pairCreatedAt": 1737296927000
+  "fdv": 23068645,
+  "marketCap": 23068645,
+  "pairCreatedAt": 1784738253000
  },
  {
-  "chainId": "solana",
-  "dexId": "pumpswap",
-  "pairAddress": "HH4D2z7SkBtoS2DAwzs1XCwSRWYbk14KNueU1KhmZcEV",
+  "chainId": "robinhood",
+  "dexId": "uniswap",
+  "labels": [
+   "v3"
+  ],
+  "pairAddress": "0x9501A20Bedb8beA0798FE5D4c411f5e270965D49",
   "baseToken": {
-   "address": "69LjZUUzxj3Cb3Fxeo1X4QpYEQTboApkhXTysPpbpump",
-   "name": "Codec Flow",
-   "symbol": "CODEC"
+   "address": "0x0339f5459FC690aC85F1782e15782A151b4A9E1b",
+   "name": "Robinhood Wallet",
+   "symbol": "WALLET"
   },
   "quoteToken": {
-   "address": "So11111111111111111111111111111111111111112",
-   "name": "Wrapped SOL",
-   "symbol": "SOL"
+   "address": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+   "name": "WETH",
+   "symbol": "WETH"
   },
-  "priceNative": "0.00005194",
-  "priceUsd": "0.004487",
+  "priceNative": "0.000005892",
+  "priceUsd": "0.01114",
   "liquidity": {
-   "usd": 289498.79,
-   "base": 32165889,
-   "quote": 1679.9714
+   "usd": 1313719.86,
+   "base": 74541848,
+   "quote": 255.3561
   },
-  "fdv": 4487171,
-  "marketCap": 4487171,
-  "pairCreatedAt": 1745531898000
+  "fdv": 10533785,
+  "marketCap": 10533785,
+  "pairCreatedAt": 1783645324000
  },
  {
-  "chainId": "solana",
-  "dexId": "pumpswap",
-  "pairAddress": "Gmsra1w2AY9BPFoFHtRsBf1QDQHbUV7ay4QgiFPrwCYW",
+  "chainId": "robinhood",
+  "dexId": "uniswap",
+  "labels": [
+   "v4"
+  ],
+  "pairAddress": "0xd33c8fd38b06e989cdbd4dffdefab71c4bdd415b24964c8d69e38ff35b068f92",
   "baseToken": {
-   "address": "ALR5X2H6THn2VDPoMtkVwxVktcN1kQGvxCwLfejzpump",
-   "name": "WURK",
-   "symbol": "WURK"
+   "address": "0xe934e36A439C94017B64a3FecE66AF12099aBF50",
+   "name": "StonkBroker",
+   "symbol": "STONKBROKER"
   },
   "quoteToken": {
-   "address": "So11111111111111111111111111111111111111112",
-   "name": "Wrapped SOL",
-   "symbol": "SOL"
+   "address": "0x0000000000000000000000000000000000000000",
+   "name": "Ether",
+   "symbol": "ETH"
   },
-  "priceNative": "0.0000008920",
-  "priceUsd": "0.00007706",
+  "priceNative": "0.000002227",
+  "priceUsd": "0.004238",
   "liquidity": {
-   "usd": 33298.26,
-   "base": 214743507,
-   "quote": 193.8812
+   "usd": 1454532.73,
+   "base": 184020087,
+   "quote": 354.5034
   },
-  "fdv": 77034,
-  "marketCap": 77034,
-  "pairCreatedAt": 1758917777000
+  "fdv": 10020250,
+  "marketCap": 10020250,
+  "pairCreatedAt": 1784346603000
  },
  {
-  "chainId": "solana",
-  "dexId": "raydium",
-  "pairAddress": "B7DVswJuQk7UQmPPnjpL7WS2Vym9srAHh1WGu3kPu5QS",
+  "chainId": "robinhood",
+  "dexId": "uniswap",
+  "labels": [
+   "v4"
+  ],
+  "pairAddress": "0xff7b3bd2db34d9ed8160e6dedf1d448777abaa1fa6fc8a31144930a1a656fd92",
   "baseToken": {
-   "address": "8yJ15ee2AUQmwbWPxXLTTeBTzyMGn4MtSRKMqVHw1J1G",
-   "name": "KITTY AI",
-   "symbol": "KITTY"
+   "address": "0xeDBf91223639800BCd5756815CAf908Df3b890bE",
+   "name": "Priors Agents",
+   "symbol": "PRIORS"
   },
   "quoteToken": {
-   "address": "So11111111111111111111111111111111111111112",
-   "name": "Wrapped SOL",
-   "symbol": "SOL"
+   "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+   "name": "Global Dollar",
+   "symbol": "USDG"
   },
-  "priceNative": "0.0000008281",
-  "priceUsd": "0.00007188",
+  "priceNative": "0.005518",
+  "priceUsd": "0.005518",
   "liquidity": {
-   "usd": 48120.5,
-   "base": 335141039,
-   "quote": 276.8492
+   "usd": 650809.94,
+   "base": 100638430,
+   "quote": 95485
   },
-  "fdv": 71441,
-  "marketCap": 71503,
-  "pairCreatedAt": 1683489881000
+  "fdv": 5518010,
+  "marketCap": 5518010,
+  "pairCreatedAt": 1789845669000
  },
  {
-  "chainId": "solana",
-  "dexId": "raydium",
-  "pairAddress": "FRhB8L7Y9Qq41qZXYLtC2nw8An1RJfLLxRF2x9RwLLMo",
+  "chainId": "robinhood",
+  "dexId": "uniswap",
+  "labels": [
+   "v3"
+  ],
+  "pairAddress": "0xA70fc67C9F69da90B63a0e4C05D229954574E313",
   "baseToken": {
-   "address": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
-   "name": "Popcat",
-   "symbol": "POPCAT"
+   "address": "0x020bfC650A365f8BB26819deAAbF3E21291018b4",
+   "name": "Cash Cat",
+   "symbol": "CASHCAT"
   },
   "quoteToken": {
-   "address": "So11111111111111111111111111111111111111112",
-   "name": "Wrapped SOL",
-   "symbol": "SOL"
+   "address": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+   "name": "WETH",
+   "symbol": "WETH"
   },
-  "priceNative": "0.0004021",
-  "priceUsd": "0.03474",
+  "priceNative": "0.00002415",
+  "priceUsd": "0.04583",
   "liquidity": {
-   "usd": 2834703.82,
-   "base": 40848392,
-   "quote": 16386
+   "usd": 880506.45,
+   "base": 11219662,
+   "quote": 193.03069
   },
-  "fdv": 34043995,
-  "marketCap": 34043995,
-  "pairCreatedAt": 1702415044000
+  "fdv": 45268790,
+  "marketCap": 45268790,
+  "pairCreatedAt": 1781812885000
  }
 ]
