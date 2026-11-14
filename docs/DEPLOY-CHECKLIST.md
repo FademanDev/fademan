@@ -337,3 +337,12 @@ Any payout mode other than `dry_run` also needs `DISPENSER_PRIVATE_KEY`; `PAYOUT
 - **Impostor tokens:** more than a dozen fake `USDG` tokens with six-figure liquidity exist on the chain. The trending source did not return them on 2026-11-14, but the `activity` source would list one after a player buys it. Block by hand when seen.
 - **Smart-account sign-in** (ERC-1271) is not supported: EOA signatures only.
 - Not tested on a local Supabase (no Docker on the dev machine); `0005_robinhood_v2.sql` first runs on the cloud project.
+
+## 6. On-chain reservation before the CA (playbook, 2026-11-15)
+
+Decided by the owner (Bimo asked for a Cognita-style list of addresses). Contracts: `contracts/` (`FadeDistributor`, factory `FademanDeployer`). Plan, decisions K0-K13, gates G1-G5: `docs/deployment/DEPLOYMENT_PLAN.md`. Playbook: `ROBINHOOD_PRE_CA_MAINNET_DEPLOYMENT.md`.
+
+- **Before the CA (P1):** the owner creates keystores and broadcasts two transactions (T1 Safe, T2 factory) after the agent's dry runs. The agent runs Verify and writes `P1_RESERVATION_REPORT.md`, `ADDRESSES.md`, and the announcement. The distributor address is **RESERVED**: never put it in an env and never send funds to it.
+- **After the CA (P2):** run `TOKEN_VALIDATION.md` (G3), then activation through the Safe (G4), then Verify P2.
+- **Phase J (app):** `payout-rpc.ts` calls `FadeDistributor.payout`, adds `DISTRIBUTOR_ADDRESS`, and `DISPENSER_PRIVATE_KEY` becomes the operator key. Then fund the pool, run `dry_run` and a small pool, then the full pool (§2.2).
+- The app steps in §5 (cut-over, staging) are independent of this and can run in parallel.

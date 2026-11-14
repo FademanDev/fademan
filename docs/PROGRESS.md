@@ -382,3 +382,59 @@ Owner minta akun X di navbar. `Nav.tsx`: tautan ikon `.nav-x` (SVG `currentColor
 - WalletConnect: `@walletconnect/ethereum-provider` is an optional peer of `@wagmi/connectors` and is not installed; the row stays hidden while the project id is empty. Owner decision needed.
 - [ASUMSI] to confirm: quote-token set, callout copy + `ETH UP` sticker (Bimo), `maxDuration` 60 s, RPC scan constants in `rules.ts`.
 - Wallet tests in the browser (MetaMask, Phantom EVM), including the new link message.
+
+## 2026-11-14 · Pre-CA mainnet reservation (playbook) · Phase A drafted, waiting for Gate G1
+
+**Why**: Bimo asked for a Cognita-style list of on-chain addresses before the $FADE CA exists. The owner picked the playbook route (`ROBINHOOD_PRE_CA_MAINNET_DEPLOYMENT.md`) with a new contract, since FADEMAN had none to reserve. Plan: `~/.claude/plans/lakukan-deploy-mainnet-tanpa-memoized-penguin.md`.
+
+**Done**: `docs/deployment/DEPLOYMENT_PLAN.md`. It covers the proposed `FadeDistributor` (pool holder; once per (day, recipient), daily and per-recipient caps, pause, operator rotation, Safe withdraw) and the one-child factory `FademanDeployer`, plus the Safe 2-of-3, decisions K0-K13, wallets, app integration (Phase J), risks, phases/gates, and a draft announcement. Read-only check on mainnet: chain id 4663; the three Safe v1.4.1 codehashes match the playbook; the testnet `FadeTest` address has no code on mainnet.
+
+**No code, no transactions, no app changes.** Next: the owner and Bimo decide K0-K13 (G1). After that comes Phase D (`contracts/`, libs copied from `../fullstack-cognita/contracts/lib`) and the owner creates the keystores (Phase C).
+
+## 2026-11-15 · Pre-CA reservation · G1 approved, Phase D-E done (contracts + local rehearsal)
+
+**G1**: the owner approved ("iya setuju yang penting deploy mainnet tanpa CA"). K0-K13 follow the agent's recommendations (`docs/deployment/DEPLOYMENT_PLAN.md` §4). K2 is still open: whether the Safe owners are kept on separate devices.
+
+**Code** (`contracts/`, Foundry 1.8.3, solc 0.8.24, cancun):
+- `src/FadeDistributor.sol`: operator `payout(day, to, amount)` once per (day, recipient); daily cap on the UTC execution day plus a per-payout cap; day < today and ≤ 7 days old; refuses fee-on-transfer tokens. The Safe can pause, unpause, setOperator, setCaps and withdraw; the operator can also pause.
+- `src/FademanDeployer.sol`: one-time factory, Safe admin, distributor at CREATE(factory, 1), `FADE_TEST_TOKEN` always denied plus a constructor denylist.
+- Scripts adapted from Cognita (`FademanSafe`, `FademanScript` with the `ALLOW_MAINNET_BROADCAST` guard, Create/Deploy/Verify/Activate) and `script/fork-rehearsal.sh`.
+- Libs copied from `../fullstack-cognita/contracts/lib` (no git).
+- `contracts/**` excluded from ESLint and tsconfig; `.gitignore` extended.
+
+**Results**:
+- 30 unit/fuzz tests; CI profile at 10,000 runs.
+- 10 fork tests against public 4663 with a real Safe v1.4.1 and real 7702.
+- Coverage: distributor 100%, factory 96% lines.
+- The fork rehearsal passed end to end.
+- App: lint, tsc, test (190) and build all OK.
+- Baseline: `docs/deployment/SHA256SUMS`.
+
+**Docs**: CLAUDE.md, ARCHITECTURE ADR-24 (+ ADR-3 note), PRD F7, DEPLOY-CHECKLIST §6, DEPLOYMENT_PLAN §10-11.
+
+**Next (owner)**: Phase C keystores (DEPLOYMENT_PLAN §10). Send the 4 public addresses and fund the deployer with about 0.0005 ETH. Then the agent dry-runs T1 and T2, the owner broadcasts, the agent runs Verify P1, and writes the report and announcement.
+
+## 2026-11-14 UTC (2026-11-15 WIB) · Pre-CA reservation · P1 done on mainnet 4663
+
+**Wallets** (owner, Foundry keystores `fademan-mainnet-*`): deployer `0x116c…1C87`, owners `0x5821…f1F2`, `0xaB31…23B3`, `0x1283…c99D`. All plain EOAs, nonce 0 before T1. All four keystores are on the owner's laptop (K2 open; rotate before P2).
+
+**Agent**:
+- Read-only checks.
+- Dry-run T1 against the mainnet RPC.
+- A fork rehearsal of T1 → T2 → Verify with the real addresses, which gave the same three addresses ahead of time.
+- After T1: verified the Safe on chain (proxy codehash, SafeL2, 1.4.1, owners, threshold 2, no module or guard).
+- Real dry-run T2 with the factory address pinned; SHA256SUMS OK.
+
+**Owner broadcasts**:
+- T1 Safe `0xFfe8DD7bD7C52d211879104aef901ccEa5727B67` (tx `0xe957…0dac`, block 114,339,644).
+- T2 FademanDeployer `0xf5E9a6445b5c9aB6051b57bdDB9e176785424668` (tx `0x5f6d…84cc`, block 114,345,331).
+- Total 0.000042179902936 ETH.
+
+**Verify P1 (mainnet)**: Factory DEPLOYED (code == this build, used() == false, nonce 1). FadeDistributor `0x8F1Af0f443e97024863c7aD4F52541F5D2faF46A` RESERVED (no code).
+
+**Docs**: `docs/deployment/{P1_RESERVATION_REPORT,ADDRESSES,ANNOUNCEMENT_P1}.md` and `FademanDeployer.standard-input.json`.
+
+**Next**:
+- Owner: verify the factory source on Blockscout through the UI (report §4); Bimo checks the announcement.
+- Before P2: rotate owners (K2), the testnet rehearsal and Phase J code (K6), and the operator wallet.
+- When the CA arrives: TOKEN_VALIDATION (G3), Safe activation (G4), Verify P2.

@@ -23,6 +23,8 @@ const eslintConfig = defineConfig([
     // reference exports of older editions (gitignored)
     ".tmp-solana-ref/**",
     ".tmp-robinhood-ref/**",
+    // Foundry project (Solidity + vendored forge-std/OpenZeppelin); not part of the Next.js app
+    "contracts/**",
   ]),
   {
     // CLAUDE.md security rule #1: no `process.env.X || "fallback"` anywhere.

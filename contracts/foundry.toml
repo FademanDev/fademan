@@ -1,0 +1,30 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+test = "test"
+script = "script"
+solc_version = "0.8.24"
+# Pinned: bytecode must match what is verified on Blockscout. cancun is proven on Robinhood Chain 4663
+# (Cognita/Assize factories). EIP-7702 fork tests need `--evm-version prague` explicitly.
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+
+[fuzz]
+runs = 1000
+
+# `forge test --profile ci`: deeper fuzzing before any mainnet broadcast (playbook Phase D).
+[profile.ci.fuzz]
+runs = 10000
+
+[fmt]
+line_length = 100
+tab_width = 4
+bracket_spacing = true
+
+# Values come from the shell (never hard-coded here, CLAUDE.md security rule 1).
+[rpc_endpoints]
+robinhood_testnet = "${ROBINHOOD_TESTNET_RPC_URL}"
+robinhood_mainnet = "${ROBINHOOD_MAINNET_RPC_URL}"

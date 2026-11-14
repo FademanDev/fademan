@@ -1,0 +1,16 @@
+# FADEMAN contracts baseline (Gate G2), 2026-11-15. Foundry 1.8.3, solc 0.8.24, cancun, optimizer 200.
+# Libs: forge-std v1.16.2, OpenZeppelin v5.7.0 (copied from ../fullstack-cognita/contracts/lib).
+# Check: cd contracts && shasum -a 256 -c ../docs/deployment/SHA256SUMS
+ab00eed4da72a2eedc2235f022ba2e83063273b96f55a08b547dd806c58cc738  src/FadeDistributor.sol
+eafc0fa084da6656e868e381fecd6f9712a1c84c37ca2787f3628f2c5f680fac  src/FademanDeployer.sol
+82326208b8d8668611d47b4093697f2e50b246d9bbddffdcbb76ca2d757107aa  script/ActivateFademan.s.sol
+bb4448ef73a4a18a1cd4b4299ebd3b5423221c8df91636f78e95b8ecfbb10c1b  script/CreateFademanSafe.s.sol
+c47a74632105af912fb310c5e66191513f8fb3e7d9fbf7f1f3b096cf3ad44597  script/DeployFademanDeployer.s.sol
+2599137f5a23480dee36b9c7da7dd1d7d8627ca32f357967a16b7b5eaf028297  script/FademanSafe.sol
+c9d65509fcd8bfa177585f286a34b82211d7a9c6bba703212f28968446d3a2c6  script/FademanScript.sol
+dce136b2117b714d27de589659a325fc1ba7e4f166a4bb8e2af3d14fd5a2e563  script/VerifyFademanDeployer.s.sol
+9985a59a60d73f5f2412f267e07e773a2b264356ab371fa3b003de396d2ea171  script/fork-rehearsal.sh
+263ee3e475c35e1e70b3ad5111616c66813fc808ca4bbb2c607ec69fe9943784  foundry.toml
+b88bf901ce0225d32e3da595a9a54e3b5c553b407966d2dfe5d5663dab21c3ba  remappings.txt
+# keccak256(initcode) FademanDeployer: 0xe8f9dc4ff0bc02475bdfbf15561fdd2ed4e04c310b00efd90a2b519b9e7d5ae6
+# keccak256(initcode) FadeDistributor: 0x4561c49e7fd93e0a8a62381e728fea7a908d9bd0277e9be86d4ab68f5e54b887
