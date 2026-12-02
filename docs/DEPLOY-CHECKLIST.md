@@ -421,4 +421,4 @@ No `TEST_RULES` and no `DISPENSER_PRIVATE_KEY` in production pre-CA. Staging = t
 - **KNTQ is a quote token:** it cannot be called on the Call Desk or enter the list.
 - **Look-alike tokens** (WHYPE, USDH) exist; the blocklist is manual.
 - **Fresh database:** 0001-0005 were never applied together to an empty project (no Docker locally). Read each VERIFY; stop on the first error and report it.
-- WalletConnect off (as §5.5); smart-account sign-in (ERC-1271) unsupported; Phantom's support for custom chain 99901 is unknown.
+- WalletConnect **on since 2026-12-03** (`@walletconnect/ethereum-provider` 2.26.1 approved by the owner after the live site showed `Cannot find module '@walletconnect/ethereum-provider'` with a project id set). Smart-account sign-in (ERC-1271) unsupported; Phantom's support for custom chain 99901 is unknown.

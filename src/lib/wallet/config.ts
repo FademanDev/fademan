@@ -4,7 +4,7 @@
  * `http()` without a URL uses the chain's public RPC from that table in the BROWSER only (switch/add network,
  * balance display by the wallet); the server never opens an RPC while CHAIN_PROVIDER=mock.
  */
-import { createConfig, http } from "wagmi";
+import { createConfig, http, type CreateConnectorFn } from "wagmi";
 import { injected, walletConnect } from "wagmi/connectors";
 import { BRAND_NAME, SITE_DESCRIPTION } from "@/lib/brand";
 import { elysium, elysiumTestnet, isSupportedChainId } from "@/lib/chain/chains";
@@ -17,7 +17,9 @@ export function targetChainId(): number | null {
 }
 
 export function buildWagmiConfig(opts: { walletConnectProjectId: string; appUrl: string }) {
-  const connectors = [injected({ shimDisconnect: true })];
+  // Widened on purpose: each connector carries its own storage-item type (walletConnect adds `*.requestedChains`), so an
+  // array inferred from `injected` alone rejects it once @walletconnect/ethereum-provider is installed (2026-12-03).
+  const connectors: CreateConnectorFn[] = [injected({ shimDisconnect: true })];
   if (opts.walletConnectProjectId) {
     connectors.push(
       walletConnect({
