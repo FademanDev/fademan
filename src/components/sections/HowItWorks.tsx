@@ -23,7 +23,7 @@ const STEPS: Array<{ k: string; pose: MascotPose; anim: MascotAnim; glint?: bool
     pose: "confident",
     anim: "bob",
     title: `Hold ${TOKEN_SYMBOL}`,
-    text: `Connect a Robinhood Chain wallet holding at least ${fmtNum(MIN_HOLD_FADE)} ${TOKEN_SYMBOL} and the Call Desk opens. No KYC, no deposit, no approvals.`,
+    text: `Connect an Elysium wallet holding at least ${fmtNum(MIN_HOLD_FADE)} ${TOKEN_SYMBOL} and the Call Desk opens. No KYC, no deposit, no approvals.`,
   },
   {
     k: "STEP 02 · CALL",

@@ -1,5 +1,5 @@
 /**
- * Link / unlink a wallet's buys (brief F6 on Robinhood Chain, owner decision 2026-11-14; section "Fade your own callouts").
+ * Link / unlink a wallet's buys (brief F6 on Elysium; owner decisions 2026-11-14 and 2026-12-03; section "Fade your own callouts").
  * GET: link status of the signed-in wallet. POST: signed `link_onchain` message → wallets.onchain_linked_at = now
  * (only buys after this count, brief "Callout dari tautan onward"); a repeat link while still linked keeps the first
  * time. DELETE: stop importing (the next link starts over).

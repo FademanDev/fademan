@@ -6,14 +6,14 @@
  *   1. the transaction succeeded;
  *   2. only ERC-20 `Transfer` logs count (3 topics, 32-byte amount). ERC-721 uses the same event with 4 topics;
  *   3. the owner's NET balance of a non-quote token went UP (in minus out, over the whole receipt);
- *   4. the owner PAID: its net balance of a quote token (WETH, USDG) went DOWN, or the owner sent the transaction
- *      itself with native ETH (`tx.value > 0`). Nobody can move a wallet's quote tokens without its approval, so the
- *      quote branch does not need `tx.from`; the ETH branch does (Uniswap v4 pools take native ETH, no WETH log);
+ *   4. the owner PAID: its net balance of a quote token (WHYPE, USDC, KNTQ on Elysium) went DOWN, or the owner sent
+ *      the transaction itself with the native coin (HYPE on Elysium; `tx.value > 0`). Nobody can move a wallet's quote tokens without its approval, so the
+ *      quote branch does not need `tx.from`; the native branch does (Uniswap v4 pools take native HYPE, no WHYPE log);
  *   5. the token is not a quote token ($FADE and the blocklist are checked later, in decide.ts).
  * Airdrops and transfers from other people have no payment and are ignored.
  *
- * Known limits [ASUMSI]: native ETH paid from a contract account (smart wallets) is invisible in logs → missed; a
- * token-to-token swap without a quote leg (e.g. paid with a tokenized stock) → missed; fee-on-transfer tokens may
+ * Known limits [ASUMSI]: the native coin paid from a contract account (smart wallets) is invisible in logs → missed; a
+ * token-to-token swap without a quote leg (e.g. paid with a look-alike WHYPE) → missed; fee-on-transfer tokens may
  * log more than the wallet received; rebasing is not visible; a payable airdrop claim (`value > 0`) looks like a buy
  * and is only stopped by MIN_BUY_USD and the liquidity rule.
  */
@@ -120,4 +120,46 @@ export function buyToCallout(leg: BuyLeg, ctx: { txHash: string; owner: string; 
     postedAt: ctx.postedAt,
     amount: Number(leg.amountRaw) / 10 ** ctx.decimals,
   };
+}
+
+/** A transaction that moved a token to at least one linked wallet (step 1 of the RPC scan). */
+export interface CandidateTx {
+  hash: string;
+  block: bigint;
+  owners: ReadonlySet<string>;
+}
+
+/**
+ * Which candidate transactions to inspect this run (receipts are the expensive part). Round-robin per linked wallet,
+ * newest first: round 1 takes each wallet's newest transaction, round 2 the next one, … up to `perWallet` rounds, and
+ * at most `maxTx` overall. Elysium (2026-12-03) has bot wallets with ≈20,000 transfers per hour; with a plain global
+ * "newest 100" cap, ONE such linked wallet would starve every other wallet. A transaction shared by several wallets is
+ * inspected once. Pure.
+ */
+export function pickCandidates(list: readonly CandidateTx[], maxTx: number, perWallet: number): CandidateTx[] {
+  const newestFirst = [...list].sort((a, b) => (a.block === b.block ? (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0) : a.block > b.block ? -1 : 1));
+  const byOwner = new Map<string, CandidateTx[]>();
+  for (const c of newestFirst) {
+    for (const o of c.owners) {
+      const q = byOwner.get(o);
+      if (q) q.push(c);
+      else byOwner.set(o, [c]);
+    }
+  }
+  const picked: CandidateTx[] = [];
+  const taken = new Set<string>();
+  for (let round = 0; round < perWallet && picked.length < maxTx; round++) {
+    let any = false;
+    for (const q of byOwner.values()) {
+      if (picked.length >= maxTx) break;
+      const c = q[round];
+      if (!c) continue;
+      any = true;
+      if (taken.has(c.hash)) continue;
+      taken.add(c.hash);
+      picked.push(c);
+    }
+    if (!any) break;
+  }
+  return picked;
 }

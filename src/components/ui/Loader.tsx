@@ -294,7 +294,7 @@ export function Loader() {
           </div>
           <pre className="ld-term-b" ref={termRef} />
         </div>
-        <span className="ld-tag">Pays the wrong · Settled on-chain · Robinhood Chain</span>
+        <span className="ld-tag">Pays the wrong · Settled on-chain · Elysium</span>
       </div>
     </div>
   );

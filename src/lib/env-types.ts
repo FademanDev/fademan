@@ -1,6 +1,6 @@
-/** Env enumerations shared by pure modules and src/lib/env.ts (which must stay server-only). Robinhood Chain edition v2 (2026-11-14). */
+/** Env enumerations shared by pure modules and src/lib/env.ts (which must stay server-only). Elysium edition (2026-12-03; Robinhood Chain v2 2026-11-14). */
 export type PayoutMode = "dry_run" | "testnet" | "mainnet";
-/** `mock` = no RPC at all (local QA); `rpc` = JSON-RPC against Robinhood Chain. */
+/** `mock` = no RPC at all (local QA); `rpc` = JSON-RPC against Elysium. */
 export type ChainProvider = "mock" | "rpc";
 export type PriceProvider = "mock" | "dexscreener";
 export type NewsletterProvider = "noop" | "buttondown" | "beehiiv" | "mailchimp";

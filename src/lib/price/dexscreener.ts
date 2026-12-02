@@ -1,6 +1,6 @@
 /**
- * DexScreener adapter: free, no API key, indexes Robinhood Chain mainnet pairs under the chain slug `robinhood`
- * (verified 2026-11-06). Defensive parsing: unknown shapes throw, never produce a fake price. Parsers are pure and
+ * DexScreener adapter: free, no API key, indexes Elysium mainnet (99901) pairs under the chain slug `elysium`
+ * (verified 2026-12-03). Defensive parsing: unknown shapes throw, never produce a fake price. Parsers are pure and
  * unit-tested. The testnet has no DexScreener listing: use PRICE_PROVIDER=mock there (env.ts).
  *
  * Address case: DexScreener returns EIP-55 (mixed-case) addresses, the database stores lowercase. Every parser here
@@ -12,7 +12,7 @@ import type { Market, PriceAdapter } from "@/lib/price/types";
 
 export const DEXSCREENER_BASE = "https://api.dexscreener.com";
 /** DexScreener chain slug per chain id. Only the mainnet is indexed. */
-export const DEXSCREENER_CHAIN_SLUG: Readonly<Record<number, string>> = { [MAINNET_CHAIN_ID]: "robinhood" };
+export const DEXSCREENER_CHAIN_SLUG: Readonly<Record<number, string>> = { [MAINNET_CHAIN_ID]: "elysium" };
 
 /** Slug for a chain id; throws when DexScreener does not index that chain. */
 export function dexScreenerSlug(chainId: number): string {

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  Next.js 16 · React 19 · Tailwind 4 · Supabase · Robinhood Chain
+  Next.js 16 · React 19 · Tailwind 4 · Supabase · Elysium (Kinetiq)
 </p>
 
 ---
@@ -36,7 +36,7 @@
 
 ## What it is
 
-FADEMAN is a prediction arena on **Robinhood Chain** (EVM; mainnet chain id 4663, testnet 46630). Holders of **$FADE** (ERC-20) log **calls**: UP or DOWN on a listed token, with a confidence level and a short thesis. A wallet can also be **linked**, and its on-chain buys are then imported as UP calls automatically.
+FADEMAN is a prediction arena on **Elysium** by Kinetiq (EVM, gas HYPE; mainnet chain id 99901, testnet 99801). Holders of **$FADE** (ERC-20) log **calls**: UP or DOWN on a listed token, with a confidence level and a short thesis. A wallet can also be **linked**, and its on-chain buys are then imported as UP calls automatically.
 
 Every call **settles** 24 hours later on market cap. The backend keeps a **Wrong Score** for every wallet, ranks wallets in the **Hall of Wrong**, and each UTC day the ten wallets with the highest **wrong rate** split the daily $FADE airdrop. Everyone else gets a live list of who to fade.
 
@@ -87,7 +87,7 @@ All numbers live in [`src/lib/rules.ts`](src/lib/rules.ts) and nowhere else. Val
 | Data | Supabase: Postgres + RLS + Realtime (read-only in the browser) |
 | Chain | `viem` (server: ERC-20 reads, signature checks, payouts, buy import), `wagmi` + `@tanstack/react-query` (browser wallets through EIP-6963: MetaMask, Phantom in EVM mode, …; custom wallet picker) |
 | Auth | EIP-191 message signature (`personal_sign`) verified on the server with `viem`, httpOnly session cookie |
-| Market data | DexScreener chain `robinhood` (market cap, liquidity, price), the chain's JSON-RPC (balances, decimals, linked-wallet buys, payouts) |
+| Market data | DexScreener chain `elysium` (market cap, liquidity, price), the chain's JSON-RPC (balances, decimals, linked-wallet buys, payouts) |
 | Motion | CSS-first scroll motion, `gsap` (core) + `canvas-confetti` for the v2 UI, all off under `prefers-reduced-motion` |
 | 3D | `three` + `@react-three/fiber` + `@react-three/drei`, **only** for the mascot, with a mandatory 2D fallback |
 | Tests | Vitest |
@@ -127,8 +127,8 @@ For a fully local run without RPC or market data, use the mock providers:
 
 ```
 CHAIN_PROVIDER=mock
-CHAIN_ID=46630
-NEXT_PUBLIC_CHAIN_ID=46630
+CHAIN_ID=99801
+NEXT_PUBLIC_CHAIN_ID=99801
 PRICE_PROVIDER=mock
 CALLOUT_SOURCES=mock
 PAYOUT_MODE=dry_run
@@ -155,7 +155,7 @@ Every variable is read through [`src/lib/env.ts`](src/lib/env.ts) (server) or [`
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only database writes |
 | `NEXT_PUBLIC_APP_URL` | Public origin: sign-in message domain/URI, share links, Origin guard |
 | `CHAIN_PROVIDER` | `mock` or `rpc` |
-| `CHAIN_ID`, `NEXT_PUBLIC_CHAIN_ID` | `4663` (mainnet) or `46630` (testnet); both must be equal |
+| `CHAIN_ID`, `NEXT_PUBLIC_CHAIN_ID` | `99901` (mainnet) or `99801` (testnet); both must be equal |
 | `CHAIN_RPC_URL` | JSON-RPC URL (a provider URL with an API key is a secret) |
 | `NEXT_PUBLIC_FADE_TOKEN` | $FADE ERC-20 address; empty before launch (desk closed, "Contract address to be announced at launch") |
 | `DISPENSER_PRIVATE_KEY` | Payout key (secret, testnet/mainnet payouts only) |
@@ -169,7 +169,7 @@ Every variable is read through [`src/lib/env.ts`](src/lib/env.ts) (server) or [`
 | `SESSION_SECRET` | HMAC key for the session cookie |
 | `NEWSLETTER_PROVIDER`, `NEWSLETTER_API_KEY` | `noop`, `buttondown`, `beehiiv` or `mailchimp` |
 
-Consistency rules enforced at start-up: mock providers are refused in production (except `PRICE_PROVIDER=mock` with `PAYOUT_MODE=testnet`); any `PAYOUT_MODE` other than `dry_run` needs `CHAIN_PROVIDER=rpc`, the token address and a dispenser key; `testnet` ⇔ chain 46630, `mainnet` ⇔ chain 4663; `PRICE_PROVIDER=dexscreener`, `CALLOUT_SOURCES=rpc` and `TOKEN_LIST_SOURCES` need chain 4663; `TEST_RULES` only with `dry_run`.
+Consistency rules enforced at start-up: mock providers are refused in production (except `PRICE_PROVIDER=mock` with `PAYOUT_MODE=testnet`); any `PAYOUT_MODE` other than `dry_run` needs `CHAIN_PROVIDER=rpc`, the token address and a dispenser key; `testnet` ⇔ chain 99801, `mainnet` ⇔ chain 99901; `PRICE_PROVIDER=dexscreener`, `CALLOUT_SOURCES=rpc` and `TOKEN_LIST_SOURCES` need chain 99901; `TEST_RULES` only with `dry_run`.
 
 Never commit `.env.local`. In production the environment is managed in the Vercel project.
 
@@ -228,7 +228,7 @@ Every table has RLS; writes go through the service role only, and `blocked` toke
 | `PAYOUT_MODE` | Behaviour |
 |---|---|
 | `dry_run` | Ranks and records the distribution, sends nothing |
-| `testnet` | Real ERC-20 transfers on Robinhood Chain Testnet (testing) |
+| `testnet` | Real ERC-20 transfers on Elysium Testnet (testing) |
 | `mainnet` | Real transfers on mainnet (after launch, small pool first) |
 
 Each payout is an ERC-20 `transfer` from the dispenser account, with decimals read from the token contract. Payouts are idempotent per `(day, address)` and **nonce-bound**: a row reserves one dispenser nonce, the transaction is signed locally, stored as `sent` with its hash, raw bytes and nonce, then broadcast. A slow transaction is only ever re-broadcast as the identical raw transaction, so it cannot pay twice; a new nonce is taken only after the old one provably reverted. States: `pending → sent → confirmed | failed (send | reverted | timeout | nonce_conflict)`; `timeout` and `nonce_conflict` stop for manual review.
@@ -251,9 +251,9 @@ The mascot renders a WebP pose first (`public/assets/mascot/2d/`, ten poses) and
 
 ## Status
 
-The Robinhood Chain edition (v2, 2026-11-14) is complete in code: wallet sign-in, Call Desk, settlement, Hall of Wrong, linked-wallet buy import over the chain RPC, automatic token list, nonce-bound payouts, and `lint`, `typecheck`, `build` and tests pass. An earlier Solana edition lives on its own branch.
+The Elysium edition (2026-12-03, built on the Robinhood Chain v2 code) is complete in code: wallet sign-in, Call Desk, settlement, Hall of Wrong, linked-wallet buy import over the chain RPC, automatic token list, nonce-bound payouts, and `lint`, `typecheck`, `build` and tests pass. Earlier Solana and Robinhood Chain editions live on their own branches.
 
-Remaining before launch, tracked in [`docs/DEPLOY-CHECKLIST.md`](docs/DEPLOY-CHECKLIST.md) §5: apply `0005_robinhood_v2.sql` on the Supabase project, move the scheduler, browser wallet tests, staging with `TEST_RULES`, a testnet payout cycle, then the $FADE launch and mainnet.
+Remaining before launch, tracked in [`docs/DEPLOY-CHECKLIST.md`](docs/DEPLOY-CHECKLIST.md) §7: apply migrations 0001-0005 on a new Supabase project, move the scheduler, browser wallet tests, staging with `TEST_RULES`, a testnet payout cycle, then the $FADE launch and mainnet.
 
 ## Documents
 
@@ -264,7 +264,7 @@ Remaining before launch, tracked in [`docs/DEPLOY-CHECKLIST.md`](docs/DEPLOY-CHE
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Folder structure, schema + RLS, endpoints, cron, auth/settle/payout flows, env, ADRs |
 | [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) | Tokens, components, sections, mascot catalogue, motion, copy rules, visual QA |
 | [`USER_FLOWS.md`](USER_FLOWS.md) | Step-by-step flows, every rejection, empty states, canonical UI messages |
-| [`docs/DEPLOY-CHECKLIST.md`](docs/DEPLOY-CHECKLIST.md) | Rollout steps (§5 = Robinhood Chain edition v2) |
+| [`docs/DEPLOY-CHECKLIST.md`](docs/DEPLOY-CHECKLIST.md) | Rollout steps (§7 = Elysium edition; §5 = Robinhood Chain v2) |
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | Chronological checkpoints |
 | [`docs/MASCOT-3D-ASSET-SPEC.md`](docs/MASCOT-3D-ASSET-SPEC.md) | GLB contract for the 3D mascot |
 | [`docs/PLAN-AUTO-TOKEN-LIST.md`](docs/PLAN-AUTO-TOKEN-LIST.md) | Automatic Call Desk token list |

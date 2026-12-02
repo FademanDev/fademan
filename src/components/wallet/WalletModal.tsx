@@ -1,7 +1,7 @@
 "use client";
 /**
  * Custom wallet picker (DESIGN_SYSTEM §3.15): lists EIP-6963 injected wallets (MetaMask, Phantom EVM, …) and the
- * WalletConnect connector (Robinhood Wallet / mobile) when a project id is configured. Dialog semantics, Esc and
+ * WalletConnect connector (mobile wallets) when a project id is configured. Dialog semantics, Esc and
  * backdrop close, focus moves to the first wallet, reduced motion honoured. Rejections are silent; other errors
  * surface through `onError` (CustomAlert in WalletProviders).
  */
@@ -62,7 +62,7 @@ export function WalletModal({ onError }: { onError: (message: string) => void })
           <motion.div role="dialog" aria-modal="true" aria-labelledby="wallet-title" className="panel wallet-modal" {...anim}>
             <button type="button" className="close" aria-label="Close" onClick={() => setOpen(false)}>×</button>
             <h3 id="wallet-title">Connect wallet</h3>
-            <p className="sub">{target === null ? MSG.wallet_unconfigured : "Robinhood Chain. A message signature only, no transaction."}</p>
+            <p className="sub">{target === null ? MSG.wallet_unconfigured : "Elysium. A message signature only, no transaction."}</p>
             {views.length === 0 ? (
               <>
                 <p className="wallet-empty">{MSG.wallet_empty}</p>

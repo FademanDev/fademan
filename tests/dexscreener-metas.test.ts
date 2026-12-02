@@ -6,6 +6,8 @@ import { toChecksum } from "@/lib/auth/address";
 import { addr } from "./helpers/evm";
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/dexscreener/${name}`, import.meta.url), "utf8"));
+// The saved /metas/meta/v1 responses were captured in the Robinhood edition (2026-11-14). The parser is chain-agnostic
+// (the slug is a parameter), so they stay valid; on 2026-12-03 none of the 18 trending metas held an `elysium` pair.
 const SLUG = "robinhood";
 
 describe("parseTrendingMetas", () => {

@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Server-side environment access for FADEMAN (Robinhood Chain edition v2, 2026-11-14; first edition 2026-11-06).
+ * Server-side environment access for FADEMAN (Elysium edition 2026-12-03; before: Robinhood Chain v2 2026-11-14, first edition 2026-11-06).
  *
  * Rules (CLAUDE.md "Aturan keamanan" #1, ARCHITECTURE.md §9):
  * - This is the ONLY module that reads secret env vars.
@@ -129,7 +129,7 @@ export function validateEnv(raw: RawEnv): Env {
   // --- Chain id: CHAIN_ID (server) must equal NEXT_PUBLIC_CHAIN_ID (client) ---
   const chainIdRaw = str(raw, "CHAIN_ID");
   let chainId: number | null = null;
-  if (chainIdRaw === null) problems.push("CHAIN_ID is required (46630 testnet | 4663 mainnet)");
+  if (chainIdRaw === null) problems.push(`CHAIN_ID is required (${TESTNET_CHAIN_ID} testnet | ${MAINNET_CHAIN_ID} mainnet)`);
   else if (!CHAIN_ID_RE.test(chainIdRaw)) problems.push("CHAIN_ID must be a positive integer");
   else chainId = Number(chainIdRaw);
   const publicChainIdRaw = str(raw, "NEXT_PUBLIC_CHAIN_ID");

@@ -1,5 +1,5 @@
 /**
- * Outside calls (F6; Robinhood Chain edition 2026-11-14): buys from linked wallets, read from the chain RPC.
+ * Outside calls (F6; Robinhood Chain 2026-11-14, Elysium 2026-12-03): buys from linked wallets, read from the chain RPC.
  * A source only supplies candidates; ranking, Wrong Score and payouts are always computed from our `calls` table,
  * and mc_start always comes from our price adapter, never from the outside platform (brief F6). Pure types.
  */

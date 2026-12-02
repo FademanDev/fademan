@@ -1,5 +1,7 @@
 # FADEMAN — Alamat on-chain (Robinhood Chain mainnet 4663)
 
+> **Robinhood Chain 4663 (edisi lama).** Sejak 2026-12-03 aplikasi pindah ke Elysium (99901); dokumen deployment Elysium ada di [`elysium/`](elysium/). Alamat di bawah hanya berlaku di Robinhood Chain.
+
 Diperbarui: 2026-11-14 UTC (P1). Sumber: [`P1_RESERVATION_REPORT.md`](P1_RESERVATION_REPORT.md). Explorer: `https://robinhoodchain.blockscout.com`.
 
 | Item | Alamat | Status | Tx / blok |

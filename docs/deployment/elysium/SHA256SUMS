@@ -1,0 +1,17 @@
+# FADEMAN Elysium baseline (99901 / 99801), 2026-12-03. Foundry 1.8.3, solc 0.8.24, cancun, optimizer 200.
+# src/ and the shared script/FademanSafe.sol are UNCHANGED from the Robinhood G2 baseline (../SHA256SUMS); the
+# Elysium scripts are new copies with chain ids 99901 / 99801. Check: cd contracts && shasum -a 256 -c ../docs/deployment/elysium/SHA256SUMS
+ab00eed4da72a2eedc2235f022ba2e83063273b96f55a08b547dd806c58cc738  src/FadeDistributor.sol
+eafc0fa084da6656e868e381fecd6f9712a1c84c37ca2787f3628f2c5f680fac  src/FademanDeployer.sol
+2599137f5a23480dee36b9c7da7dd1d7d8627ca32f357967a16b7b5eaf028297  script/FademanSafe.sol
+2fdb399002f45457cb3103b848b470dd1e512bcca66fdcd9ea215c554c82e6dd  script/elysium/ElysiumScript.sol
+c7a8bad7ca83374a24df35b6675f80101806ef1a00b1527cf7f35ed042f5dfdf  script/elysium/CreateElysiumSafe.s.sol
+1f596f4f46ccd12c1072215238ca1b3715a1ff7ce813a37ad76fbf1581382fb1  script/elysium/DeployElysiumDeployer.s.sol
+1a67530e8d9753f2081e6f339e5e1f7f6c427b6ec4ef88ac3bd7ee5c928702fa  script/elysium/VerifyElysiumDeployer.s.sol
+46e304f53bce97ba33ceadba1138b2bd0081c8f2b0e0c75294fff4e515db2d70  script/elysium/ActivateElysium.s.sol
+aa565979e3bb34582f20f5dc4f2c3ca5fa755b9b1f049c92c4827ea5fe5168d1  script/elysium/fork-rehearsal.sh
+879fdb6cb7ca970f71c1d13152a0b09ce5e338c7fb57313d1b779e887ef5272a  test/fork/ElysiumSafeFork.t.sol
+263ee3e475c35e1e70b3ad5111616c66813fc808ca4bbb2c607ec69fe9943784  foundry.toml
+b88bf901ce0225d32e3da595a9a54e3b5c553b407966d2dfe5d5663dab21c3ba  remappings.txt
+# keccak256(initcode) FademanDeployer: 0xe8f9dc4ff0bc02475bdfbf15561fdd2ed4e04c310b00efd90a2b519b9e7d5ae6  (== G2)
+# keccak256(initcode) FadeDistributor: 0x4561c49e7fd93e0a8a62381e728fea7a908d9bd0277e9be86d4ab68f5e54b887  (== G2)

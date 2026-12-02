@@ -1,17 +1,16 @@
 /**
- * wagmi configuration (ADR-14). Both Robinhood chains are always registered (constant public metadata from viem);
+ * wagmi configuration (ADR-14). Both Elysium chains are always registered (constant public metadata from chain/chains.ts, ADR-25);
  * the TARGET chain comes from NEXT_PUBLIC_CHAIN_ID and is never defaulted. Client-safe, no process.env here.
- * `http()` without a URL uses the chain's public RPC from viem's table in the BROWSER only (switch/add network,
+ * `http()` without a URL uses the chain's public RPC from that table in the BROWSER only (switch/add network,
  * balance display by the wallet); the server never opens an RPC while CHAIN_PROVIDER=mock.
  */
 import { createConfig, http } from "wagmi";
 import { injected, walletConnect } from "wagmi/connectors";
-import { robinhood, robinhoodTestnet } from "viem/chains";
 import { BRAND_NAME, SITE_DESCRIPTION } from "@/lib/brand";
-import { isSupportedChainId } from "@/lib/chain/chains";
+import { elysium, elysiumTestnet, isSupportedChainId } from "@/lib/chain/chains";
 import { getPublicEnv } from "@/lib/public-env";
 
-/** Target chain id from NEXT_PUBLIC_CHAIN_ID when it is a supported Robinhood chain; null otherwise. */
+/** Target chain id from NEXT_PUBLIC_CHAIN_ID when it is a supported Elysium chain; null otherwise. */
 export function targetChainId(): number | null {
   const id = getPublicEnv().chainId;
   return isSupportedChainId(id) ? id : null;
@@ -29,11 +28,11 @@ export function buildWagmiConfig(opts: { walletConnectProjectId: string; appUrl:
     );
   }
   return createConfig({
-    chains: [robinhoodTestnet, robinhood],
+    chains: [elysiumTestnet, elysium],
     connectors,
     multiInjectedProviderDiscovery: true,
     ssr: true,
-    transports: { [robinhoodTestnet.id]: http(), [robinhood.id]: http() },
+    transports: { [elysiumTestnet.id]: http(), [elysium.id]: http() },
   });
 }
 

@@ -1,5 +1,5 @@
 /**
- * viem implementation of PayoutChain for Robinhood Chain. Built only when PAYOUT_MODE is testnet/mainnet.
+ * viem implementation of PayoutChain for Elysium. Built only when PAYOUT_MODE is testnet/mainnet.
  * Signs locally and exposes broadcast separately so payout.ts can persist before sending.
  * Never logs or returns the private key; thrown errors never carry the RPC URL (chain/rpc-error.ts).
  */
@@ -55,7 +55,7 @@ export function createEvmPayoutChain(args: { rpcUrl: string; chainId: number; pr
       } catch (err) {
         throw safe(err, "payout gas check");
       }
-      if (balance === 0n) throw new Error("dispenser has no gas (ETH balance is 0)"); // [ASUMSI] preflight
+      if (balance === 0n) throw new Error(`dispenser has no gas (${chain.nativeCurrency.symbol} balance is 0)`); // [ASUMSI] preflight
       try {
         const data = encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amountRaw] });
         const request = await walletClient.prepareTransactionRequest({ to: token, data, nonce });

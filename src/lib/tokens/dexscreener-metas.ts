@@ -1,8 +1,8 @@
 /**
  * Candidate source `dexscreener` for the automatic Call Desk token list (docs/PLAN-AUTO-TOKEN-LIST.md, owner decisions
- * 2026-11-10 and 2026-11-14): DexScreener trending metas → pairs of each meta → pairs on OUR chain (slug `robinhood`).
- * The Solana edition also required a pump.fun origin; that filter has no equivalent here and is gone. Tokenized stocks
- * are kept out by the manual blocklist (token_rules.blocked), not by this module.
+ * 2026-11-10, 2026-11-14 and 2026-12-03): DexScreener trending metas → pairs of each meta → pairs on OUR chain (slug
+ * `elysium`). The Solana edition also required a pump.fun origin; that filter has no equivalent here and is gone.
+ * Look-alike quote tokens are kept out by the manual blocklist (token_rules.blocked), not by this module.
  * Free, no API key, plain `fetch` with standard headers (no impersonation). The endpoints are not documented in detail,
  * so parsing is defensive: an unknown shape throws and the run fails instead of producing a silently empty list.
  * Parsers are pure and unit-tested against saved public responses (tests/fixtures/dexscreener/).

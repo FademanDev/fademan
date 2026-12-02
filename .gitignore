@@ -27,3 +27,27 @@ coverage/
 # typescript incremental cache
 *.tsbuildinfo
 .tmp-check/
+
+# owner DevTools capture of Axiom (may contain session data; never commit)
+laporan-network-axiom.md
+
+# reference export of the old Solana code (owner, 2026-11-09); never commit
+.tmp-solana-ref/
+
+# reference export of the first Robinhood Chain edition (branch callout-import-test, 2026-11-14); never commit
+.tmp-robinhood-ref/
+
+# Foundry project (contracts/): build output, vendored libs (copied, pinned in contracts/README.md),
+# local rehearsal logs and per-network env files. Mainnet/testnet broadcast logs ARE kept (evidence).
+contracts/out/
+contracts/cache/
+contracts/lib/
+contracts/broadcast/**/31337/
+contracts/broadcast/**/dry-run/
+contracts/.env
+contracts/.env.*
+!contracts/.env.*.example
+contracts/foundry-pp/
+contracts/lcov.info
+*.keystore
+keystores/

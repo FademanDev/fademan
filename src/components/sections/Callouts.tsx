@@ -1,6 +1,6 @@
 "use client";
 /**
- * Fade your own callouts (template lines 380-430, brief F6) on Robinhood Chain: there is no pump.fun here, so the
+ * Fade your own callouts (template lines 380-430, brief F6) on Elysium: there is no pump.fun here, so the
  * section is about the wallet's BUYS (owner-approved copy 2026-11-14, [ASUMSI] until Bimo confirms; section title kept).
  * The wallet signs a `link_onchain` message; from then on the cron imports its buys (read from the chain RPC) as UP
  * calls that settle at T+24h like desk calls.
@@ -149,7 +149,7 @@ export function Callouts() {
             </div>
           </Reveal>
           <Reveal as="p">
-            Link your wallet. Every token you buy on Robinhood Chain after that becomes an UP call on Fademan, settled 24 hours later on market cap.
+            Link your wallet. Every token you buy on Elysium after that becomes an UP call on Fademan, settled 24 hours later on market cap.
           </Reveal>
         </div>
       </div>
