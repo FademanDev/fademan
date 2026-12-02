@@ -481,3 +481,13 @@ Owner minta akun X di navbar. `Nav.tsx`: tautan ikon `.nav-x` (SVG `currentColor
 ## 2026-12-03 · Decision: no distributor activation, payouts through the dispenser
 
 The owner decided to launch the web on Elysium mainnet without activating the reserved FadeDistributor. Payouts follow the original brief: the server's dispenser EOA pays automatically (`payout-rpc.ts`, ADR-3/ADR-15); order `dry_run` → testnet → small mainnet pool → full schedule; manual sybil review before the first payout. The P1 reservation stays on chain (no further cost). The P1 announcement must not be posted as-is (it promises activation). ADR-24 marked dormant. When the CA arrives: `NEXT_PUBLIC_FADE_TOKEN` + reopen the footer CA line (`StaticSections.tsx`), redeploy.
+
+## 2026-12-03 · Elysium live on thefademan.lol (pre-CA) + WalletConnect enabled
+
+**Live checks (read-only)**: the HTML holds 0 "Robinhood" and the Elysium copy everywhere. `/api/auth/session` returns `{"address":null}`. `/api/stats` shows `payoutMode dry_run` and `testRules false`. `/api/cron/settle` without a secret returns 401. The owner's pg_cron test call to settle returned 200 `{"ok":true,…}`.
+
+**Database**: a new Elysium Supabase project with 0001-0005 and `block_elysium_tokens.sql`. `verify0005.mjs` passed 16/0, and row counts were unchanged afterwards. The script now refuses any database without the Elysium look-alike block (read-only guard first). The Robinhood pg_cron is unscheduled (0 jobs); the Elysium pg_cron is scheduled (6 jobs).
+
+**WalletConnect**: the live modal showed the WalletConnect row because `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` was set, but the package was missing (`Cannot find module '@walletconnect/ethereum-provider'`). The owner approved the package, and `@walletconnect/ethereum-provider@2.26.1` is now installed (exact). Disk space ran out on the first try (ENOSPC); the owner cleared the npm cache (14 GB). `wallet/config.ts`: the connector array is typed `CreateConnectorFn[]`. Gates: lint clean, tsc clean, 196 tests passed, build OK.
+
+**Audit (production deps, 24 findings)**: new from WalletConnect: `@reown/appkit*` (via viem/ws, zod). Already present before this change: **next 16.2.10 has critical advisories (RCE in the Image Optimization API, next/og, `use cache`, Windows hosting; fixed in 16.5.0)**, plus viem→ws, postcss, sharp. Upgrading Next is an owner decision (CLAUDE.md pins 16.2.10).
