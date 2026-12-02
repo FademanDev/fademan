@@ -18,9 +18,9 @@ const TOKEN = addr(0xab);
 const OTHER = addr(0xcd);
 /** DexScreener answers with EIP-55 (mixed-case) addresses; our storage form is lowercase. */
 const TOKEN_55 = toChecksum(TOKEN);
-const MAINNET = 4663;
+const MAINNET = 99901;
 const pair = (base: string, liq: number | undefined, mc: number | undefined, fdv?: number, priceUsd?: string) => ({
-  chainId: "robinhood", dexId: "uniswap", baseToken: { address: base }, quoteToken: { address: OTHER },
+  chainId: "elysium", dexId: "uniswap", baseToken: { address: base }, quoteToken: { address: OTHER },
   liquidity: liq === undefined ? undefined : { usd: liq }, marketCap: mc, fdv, priceUsd,
 });
 
@@ -52,9 +52,9 @@ describe("parseDexScreenerPairs", () => {
 });
 
 describe("createDexScreenerAdapter", () => {
-  it("calls /token-pairs/v1/robinhood/<lowercase token> without an API key", async () => {
+  it("calls /token-pairs/v1/elysium/<lowercase token> without an API key", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) => {
-      expect(String(url)).toBe(`${DEXSCREENER_BASE}/token-pairs/v1/robinhood/${TOKEN}`);
+      expect(String(url)).toBe(`${DEXSCREENER_BASE}/token-pairs/v1/elysium/${TOKEN}`);
       return new Response(JSON.stringify([pair(TOKEN_55, 50_000, 900_000)]), { status: 200, headers: { "content-type": "application/json" } });
     });
     const a = createDexScreenerAdapter(MAINNET, fetchImpl as unknown as typeof fetch);
@@ -68,8 +68,8 @@ describe("createDexScreenerAdapter", () => {
     expect((await r404.getMarket(TOKEN)).mc).toBeNull();
     const r500 = createDexScreenerAdapter(MAINNET, (async () => new Response("", { status: 500 })) as unknown as typeof fetch);
     await expect(r500.getMarket(TOKEN)).rejects.toThrow(/HTTP 500/);
-    expect(() => createDexScreenerAdapter(46630)).toThrow(/no chain slug/);
-    expect(dexScreenerSlug(MAINNET)).toBe("robinhood");
+    expect(() => createDexScreenerAdapter(99801)).toThrow(/no chain slug/);
+    expect(dexScreenerSlug(MAINNET)).toBe("elysium");
   });
 });
 
@@ -86,7 +86,7 @@ describe("getMarketCached", () => {
 });
 
 describe("summarizeDexScreenerPairs (automatic token list)", () => {
-  const p = (base: string, liq: number | undefined, created: unknown, symbol?: string) => ({ chainId: "robinhood", baseToken: { address: base, symbol }, liquidity: liq === undefined ? undefined : { usd: liq }, pairCreatedAt: created });
+  const p = (base: string, liq: number | undefined, created: unknown, symbol?: string) => ({ chainId: "elysium", baseToken: { address: base, symbol }, liquidity: liq === undefined ? undefined : { usd: liq }, pairCreatedAt: created });
   it("deepest liquidity + its symbol, oldest valid pairCreatedAt, only requested base tokens; keys are lowercase", () => {
     const out = summarizeDexScreenerPairs([p(TOKEN_55, 20_000, 2_000, "A"), p(TOKEN, 90_000, 5_000, "B"), p(TOKEN_55, 1, "x"), p(OTHER, 1, 1, "O")], [TOKEN_55]);
     expect([...out.keys()]).toEqual([TOKEN]);
@@ -96,9 +96,9 @@ describe("summarizeDexScreenerPairs (automatic token list)", () => {
     expect(summarizeDexScreenerPairs([p(TOKEN, 5, undefined, " S ")], [TOKEN]).get(TOKEN)).toEqual({ liqUsd: 5, symbol: "S", pairCreatedAt: null });
     expect(() => summarizeDexScreenerPairs({ pairs: [] }, [TOKEN])).toThrow(/array expected/);
   });
-  it("reads the saved public /tokens/v1/robinhood response (mixed-case addresses) for lowercase database tokens", () => {
-    const body = JSON.parse(readFileSync(new URL("./fixtures/dexscreener/tokens-batch.json", import.meta.url), "utf8")) as { chainId: string; baseToken: { address: string } }[];
-    expect(body.every((x) => x.chainId === "robinhood")).toBe(true);
+  it("reads the saved public /tokens/v1/elysium response (mixed-case addresses) for lowercase database tokens", () => {
+    const body = JSON.parse(readFileSync(new URL("./fixtures/dexscreener/tokens-batch-elysium.json", import.meta.url), "utf8")) as { chainId: string; baseToken: { address: string } }[];
+    expect(body.every((x) => x.chainId === "elysium")).toBe(true);
     expect(body.some((x) => x.baseToken.address !== x.baseToken.address.toLowerCase())).toBe(true); // DexScreener really sends EIP-55
     const mints = body.map((x) => x.baseToken.address.toLowerCase());
     const out = summarizeDexScreenerPairs(body, mints);
@@ -112,21 +112,21 @@ describe("summarizeDexScreenerPairs (automatic token list)", () => {
 });
 
 describe("fetchDexScreenerMarkets", () => {
-  it("batches 30 unique tokens per /tokens/v1/robinhood request", async () => {
+  it("batches 30 unique tokens per /tokens/v1/elysium request", async () => {
     const mints = Array.from({ length: 65 }, (_, i) => addr(100 + i));
     const urls: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL | Request) => {
       urls.push(String(url));
-      const asked = String(url).split("/tokens/v1/robinhood/")[1].split(",");
+      const asked = String(url).split("/tokens/v1/elysium/")[1].split(",");
       return new Response(JSON.stringify(asked.map((m) => ({ baseToken: { address: toChecksum(m), symbol: "X" }, liquidity: { usd: 1 }, pairCreatedAt: 1 }))), { status: 200 });
     });
     const out = await fetchDexScreenerMarkets(MAINNET, [...mints, toChecksum(mints[0])], fetchImpl as unknown as typeof fetch);
     expect(DEXSCREENER_TOKENS_BATCH).toBe(30);
     expect(urls).toHaveLength(3);
-    expect(urls[0].startsWith(`${DEXSCREENER_BASE}/tokens/v1/robinhood/`)).toBe(true);
+    expect(urls[0].startsWith(`${DEXSCREENER_BASE}/tokens/v1/elysium/`)).toBe(true);
     expect(out.size).toBe(65);
     expect(out.has(mints[0])).toBe(true);
-    await expect(fetchDexScreenerMarkets(46630, mints)).rejects.toThrow(/no chain slug/);
+    await expect(fetchDexScreenerMarkets(99801, mints)).rejects.toThrow(/no chain slug/);
     expect(await fetchDexScreenerMarkets(MAINNET, [], fetchImpl as unknown as typeof fetch)).toEqual(new Map());
   });
   it("HTTP error throws; token-pairs re-check 404 → null", async () => {

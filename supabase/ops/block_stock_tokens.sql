@@ -11,7 +11,8 @@
 -- "Robinhood Token". 26 tokens. [ASUMSI] that naming rule = tokenized stock; the owner confirms the list.
 -- A token that is NOT listed here and is a stock stays importable until it is added.
 --
--- Runs on the Robinhood Supabase project, after 0005_robinhood_v2.sql (needs token_rules.managed). Safe to run again.
+-- Runs on the Robinhood Supabase project only (Robinhood edition; NOT used on Elysium, see block_elysium_tokens.sql),
+-- after 0005_robinhood_v2.sql (needs token_rules.managed). Safe to run again.
 
 insert into public.token_rules (mint, symbol, allowed, blocked, block_reason, managed)
 select v.mint, v.symbol, false, true, 'tokenized stock', 'manual'

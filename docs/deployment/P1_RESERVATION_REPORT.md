@@ -1,5 +1,7 @@
 # P1 — Reservasi Alamat FADEMAN (Robinhood Chain 4663)
 
+> **Robinhood Chain 4663 (edisi lama).** Sejak 2026-12-03 aplikasi pindah ke Elysium (99901); dokumen deployment Elysium ada di [`elysium/`](elysium/). Alamat di bawah hanya berlaku di Robinhood Chain.
+
 Tanggal: 2026-11-14 UTC (2026-11-15 WIB) · Toolchain: Foundry 1.8.3, solc 0.8.24 (`v0.8.24+commit.e11b9ed9`), cancun, optimizer 200 · Rencana: [`DEPLOYMENT_PLAN.md`](DEPLOYMENT_PLAN.md)
 
 Semua nilai dibaca dari RPC publik mainnet (`https://rpc.mainnet.chain.robinhood.com`) setelah transaksi terkonfirmasi.

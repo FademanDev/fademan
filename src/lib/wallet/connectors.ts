@@ -31,6 +31,6 @@ export function isWrongNetwork(connectedChainId: number | undefined, target: num
 
 /** Secondary label under a connector row. */
 export function connectorHint(c: ConnectorView): string | null {
-  if (c.type === "walletConnect") return "Robinhood Wallet / mobile";
+  if (c.type === "walletConnect") return "Mobile wallet";
   return null;
 }

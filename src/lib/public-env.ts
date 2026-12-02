@@ -11,7 +11,7 @@ export interface PublicEnv {
   appUrl: string;
   /** "" while the $FADE ERC-20 address is undecided (pre-launch). Lowercase when set. */
   fadeToken: string;
-  /** Target chain id (46630 testnet | 4663 mainnet); null when unset or not numeric. */
+  /** Target chain id (99801 testnet | 99901 mainnet); null when unset or not numeric. */
   chainId: number | null;
   /** WalletConnect Cloud project id; "" hides the WalletConnect connector. */
   walletConnectProjectId: string;

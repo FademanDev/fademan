@@ -1,16 +1,17 @@
 /**
- * Sign-in / link messages (Robinhood Chain edition). Nine lines, EIP-4361-like but deliberately NOT EIP-4361: the first
- * line says "Robinhood Chain account", so wallets treat it as a plain `personal_sign` text (tested by the owner with
- * Phantom EVM on 2026-11-07). Template lines 396-403 with "Solana" → "Robinhood Chain" (copy decision D5), plus URI and
- * Chain ID lines (ARCHITECTURE §6.1):
+ * Sign-in / link messages (Elysium edition, 2026-12-03). Nine lines, EIP-4361-like but deliberately NOT EIP-4361: the
+ * first line says "Elysium account" (not "Ethereum account"), so wallets treat it as a plain `personal_sign` text. The
+ * Robinhood wording was tested by the owner with Phantom EVM on 2026-11-07; the Elysium wording is NOT yet tested in a
+ * wallet. Template lines 396-403 with "Solana" → chain name (copy decision D5), plus URI and Chain ID lines
+ * (ARCHITECTURE §6.1):
  *
- *   FADEMAN wants you to sign in with your Robinhood Chain account:
+ *   FADEMAN wants you to sign in with your Elysium account:
  *   <address, EIP-55>
  *
  *   <statement: one line>
  *
  *   URI: <uri>
- *   Chain ID: <4663|46630>
+ *   Chain ID: <99901|99801>
  *   Nonce: <nonce>
  *   Issued at: <ISO-8601>
  *
@@ -20,11 +21,11 @@
 import { toChecksum } from "@/lib/auth/address";
 import type { NoncePurpose } from "@/types/domain";
 
-export const SIGN_IN_HEADER = "FADEMAN wants you to sign in with your Robinhood Chain account:";
+export const SIGN_IN_HEADER = "FADEMAN wants you to sign in with your Elysium account:";
 /** Login statement [ASUMSI]. */
 export const STATEMENT = "Sign in to FADEMAN. No transaction, no approval.";
-/** Link statement (owner-approved copy 2026-11-14, [ASUMSI] until Bimo confirms): buys from the wallet become UP calls. */
-export const LINK_STATEMENT = "Count this wallet's buys on Robinhood Chain as UP calls on FADEMAN. Only buys after this signature count.";
+/** Link statement (owner-approved copy 2026-11-14, chain name 2026-12-03; [ASUMSI] until Bimo confirms): buys become UP calls. */
+export const LINK_STATEMENT = "Count this wallet's buys on Elysium as UP calls on FADEMAN. Only buys after this signature count.";
 
 export interface SignMessageInput {
   /** Any case; rendered as EIP-55 checksum (what wallets show). */

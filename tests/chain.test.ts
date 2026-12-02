@@ -8,16 +8,24 @@ import { MIN_HOLD_FADE } from "@/lib/rules";
 const A = "0xD8dA6BF26964aF9D7eEd9e03E53415D37aA96045" as const;
 const T = "0x0000000000000000000000000000000000000001" as const;
 
-describe("Robinhood Chain definitions", () => {
-  it("ids and explorer URLs come from viem", () => {
-    expect(TESTNET_CHAIN_ID).toBe(46630);
-    expect(MAINNET_CHAIN_ID).toBe(4663);
-    expect(SUPPORTED_CHAINS[46630].blockExplorers?.default.url).toBe("https://explorer.testnet.chain.robinhood.com");
-    expect(SUPPORTED_CHAINS[4663].nativeCurrency.symbol).toBe("ETH");
-    expect(isSupportedChainId(46630)).toBe(true);
+describe("Elysium chain definitions (ADR-25, defineChain: viem has no Kinetiq Elysium)", () => {
+  it("ids, gas token and explorer URLs", () => {
+    expect(TESTNET_CHAIN_ID).toBe(99801);
+    expect(MAINNET_CHAIN_ID).toBe(99901);
+    expect(SUPPORTED_CHAINS[99901].name).toBe("Elysium");
+    expect(SUPPORTED_CHAINS[99901].nativeCurrency).toEqual({ name: "HYPE", symbol: "HYPE", decimals: 18 });
+    expect(SUPPORTED_CHAINS[99801].nativeCurrency.symbol).toBe("HYPE");
+    expect(SUPPORTED_CHAINS[99901].rpcUrls.default.http).toEqual(["https://rpc.elysium.kinetiq.xyz"]);
+    expect(SUPPORTED_CHAINS[99801].rpcUrls.default.http).toEqual(["https://testnet-rpc.elysium.kinetiq.xyz"]);
+    expect(SUPPORTED_CHAINS[99901].blockExplorers?.default.url).toBe("https://elysium.kinetiq.xyz/explorer");
+    expect(SUPPORTED_CHAINS[99901].contracts?.multicall3?.address).toBe("0xca11bde05977b3631167028862be2a173976ca11");
+    expect(SUPPORTED_CHAINS[99801].testnet).toBe(true);
+    expect(isSupportedChainId(99801)).toBe(true);
+    expect(isSupportedChainId(1338)).toBe(false); // viem's `elysiumTestnet` is an unrelated chain
+    expect(isSupportedChainId(4663)).toBe(false); // Robinhood Chain is no longer a target
     expect(isSupportedChainId(1)).toBe(false);
     expect(isSupportedChainId(null)).toBe(false);
-    expect(chainFor(4663).id).toBe(4663);
+    expect(chainFor(99901).id).toBe(99901);
     expect(() => chainFor(1)).toThrow(/unsupported chain id 1/);
   });
 });

@@ -16,7 +16,7 @@ export const MSG = {
   auth_mismatch: "Signature didn't match this wallet.",
   auth_session_expired: "Session expired. Sign in again.",
   // wallet (USER_FLOWS §14, [ASUMSI] 2026-11-06)
-  wrong_network: "Switch your wallet to Robinhood Chain to continue.",
+  wrong_network: "Switch your wallet to Elysium to continue.",
   wallet_empty: "No browser wallet found.",
   wallet_unconfigured: "Chain not configured",
   // call desk (USER_FLOWS §3.2)
@@ -40,7 +40,7 @@ export const MSG = {
   desk_note: "Once locked, a call cannot be edited or deleted. Wrong calls count toward your rank the same way right ones do.",
   calls_left: (left: number) => `${left} of ${MAX_CALLS_PER_DAY} calls left today (UTC).`,
   bad_origin: "Request blocked: unexpected origin.",
-  // "Fade your own callouts" on Robinhood Chain: wallet buys instead of pump.fun callouts (owner-approved copy
+  // "Fade your own callouts" on Elysium (Robinhood Chain copy 2026-11-14, chain name 2026-12-03): wallet buys instead of pump.fun callouts (owner-approved copy
   // 2026-11-14, [ASUMSI] until Bimo confirms; USER_FLOWS §14)
   co_not_linked: "Not linked.",
   co_waiting_signature: "Waiting for signature…",

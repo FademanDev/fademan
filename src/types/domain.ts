@@ -3,7 +3,7 @@
 export type Direction = "up" | "down";
 export type CallResult = "open" | "right" | "wrong" | "void" | "excluded" | "disqualified";
 /**
- * Robinhood Chain edition v2 (2026-11-14): `onchain` = buys from a linked wallet read from the chain RPC
+ * Robinhood Chain v2 (2026-11-14) and Elysium (2026-12-03): `onchain` = buys from a linked wallet read from the chain RPC
  * (ERC-20 Transfer logs). pump.fun and Axiom sources do not exist on this chain.
  */
 export type CallSource = "desk" | "onchain";

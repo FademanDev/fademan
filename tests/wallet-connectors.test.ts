@@ -15,17 +15,17 @@ describe("listConnectorsForModal", () => {
     expect(listConnectorsForModal([])).toEqual([]);
   });
   it("hints", () => {
-    expect(connectorHint(wc)).toBe("Robinhood Wallet / mobile");
+    expect(connectorHint(wc)).toBe("Mobile wallet");
     expect(connectorHint(mm)).toBeNull();
   });
 });
 
 describe("isWrongNetwork", () => {
   it("only when connected, targeted and different", () => {
-    expect(isWrongNetwork(46630, 46630)).toBe(false);
-    expect(isWrongNetwork(4663, 46630)).toBe(true);
-    expect(isWrongNetwork(1, 46630)).toBe(true);
-    expect(isWrongNetwork(undefined, 46630)).toBe(false);
-    expect(isWrongNetwork(46630, null)).toBe(false);
+    expect(isWrongNetwork(99801, 99801)).toBe(false);
+    expect(isWrongNetwork(99901, 99801)).toBe(true);
+    expect(isWrongNetwork(1, 99801)).toBe(true);
+    expect(isWrongNetwork(undefined, 99801)).toBe(false);
+    expect(isWrongNetwork(99801, null)).toBe(false);
   });
 });

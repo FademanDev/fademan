@@ -1,7 +1,7 @@
 "use client";
 /**
- * wagmi + react-query providers for Robinhood Chain (ADR-14). Connectors: EIP-6963 injected wallets (MetaMask,
- * Phantom EVM, Rabby, …) and WalletConnect (Robinhood Wallet mobile) when NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID is set.
+ * wagmi + react-query providers for Elysium (ADR-14, ADR-25). Connectors: EIP-6963 injected wallets (MetaMask,
+ * Phantom EVM, Rabby, …) and WalletConnect (mobile wallets) when NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID is set.
  * `ssr: true` in the config makes the first client render identical to the server render (status "reconnecting"),
  * so no next/dynamic is needed. Connector errors surface in the restyled CustomAlert.
  *

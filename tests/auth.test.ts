@@ -14,22 +14,22 @@ const address = account.address.toLowerCase();
 const input = {
   address,
   uri: "http://localhost:3000",
-  chainId: 46630,
+  chainId: 99801,
   nonce: "0123456789abcdef0123456789abcdef",
   issuedAt: "2026-11-04T10:00:00.000Z",
 };
 
-describe("sign message (SIWE-like, Robinhood Chain)", () => {
+describe("sign message (SIWE-like, Elysium)", () => {
   it("has the template shape with URI and Chain ID lines; address rendered as EIP-55", () => {
     const msg = buildSignMessage(input);
     expect(msg.split("\n")).toEqual([
-      "FADEMAN wants you to sign in with your Robinhood Chain account:",
+      "FADEMAN wants you to sign in with your Elysium account:",
       account.address, // checksum form
       "",
       "Sign in to FADEMAN. No transaction, no approval.",
       "",
       "URI: http://localhost:3000",
-      "Chain ID: 46630",
+      "Chain ID: 99801",
       "Nonce: 0123456789abcdef0123456789abcdef",
       "Issued at: 2026-11-04T10:00:00.000Z",
     ]);
@@ -41,7 +41,7 @@ describe("sign message (SIWE-like, Robinhood Chain)", () => {
     expect(messageMatches(input, msg)).toBe(true);
     expect(messageMatches({ ...input, address: account.address }, msg)).toBe(true); // case-insensitive input
     expect(messageMatches({ ...input, uri: "https://evil.example" }, msg)).toBe(false);
-    expect(messageMatches({ ...input, chainId: 4663 }, msg)).toBe(false);
+    expect(messageMatches({ ...input, chainId: 99901 }, msg)).toBe(false);
     expect(messageMatches(input, msg + "\nextra")).toBe(false);
   });
 });
@@ -99,22 +99,22 @@ describe("nonce", () => {
 });
 
 describe("link_onchain message (owner-approved copy 2026-11-14)", () => {
-  const input = { address, uri: "https://fademan.example", chainId: 4663, nonce: "ab".repeat(16), issuedAt: "2026-11-09T10:00:00.000Z" };
+  const input = { address, uri: "https://fademan.example", chainId: 99901, nonce: "ab".repeat(16), issuedAt: "2026-11-09T10:00:00.000Z" };
   it("same frame as sign-in with the link statement instead of the login statement", () => {
     const m = buildLinkMessage(input);
     expect(m.split("\n")).toEqual([
       SIGN_IN_HEADER, account.address, "", LINK_STATEMENT, "",
-      "URI: https://fademan.example", "Chain ID: 4663", `Nonce: ${input.nonce}`, "Issued at: 2026-11-09T10:00:00.000Z",
+      "URI: https://fademan.example", "Chain ID: 99901", `Nonce: ${input.nonce}`, "Issued at: 2026-11-09T10:00:00.000Z",
     ]);
     expect(m).not.toContain(STATEMENT);
     expect(buildMessageFor("link_onchain", input)).toBe(m);
     expect(buildMessageFor("login", input)).toBe(buildSignMessage(input));
   });
   it("is one line of plain ASCII about buys, and the UI preview uses the same frame as the signed message", () => {
-    expect(LINK_STATEMENT).toBe("Count this wallet's buys on Robinhood Chain as UP calls on FADEMAN. Only buys after this signature count.");
+    expect(LINK_STATEMENT).toBe("Count this wallet's buys on Elysium as UP calls on FADEMAN. Only buys after this signature count.");
     expect(/^[\x20-\x7e]+$/.test(LINK_STATEMENT)).toBe(true);
     const m = buildLinkMessage(input);
-    expect(messageLines(LINK_STATEMENT, { address: account.address, uri: input.uri, chainId: "4663", nonce: input.nonce, issuedAt: input.issuedAt }).join("\n")).toBe(m);
+    expect(messageLines(LINK_STATEMENT, { address: account.address, uri: input.uri, chainId: "99901", nonce: input.nonce, issuedAt: input.issuedAt }).join("\n")).toBe(m);
     expect(m.split("\n")).toHaveLength(9);
   });
   it("a signed link message verifies for the same wallet only", async () => {

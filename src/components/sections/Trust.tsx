@@ -6,7 +6,7 @@ import { Reveal, RevealGroup } from "@/components/ui/Reveal";
 import { revealIndex } from "@/lib/motion";
 
 const CHECKS: Array<[string, string]> = [
-  ["You sign, the server verifies.", "Every action is a signed Robinhood Chain message with a one-time nonce. No transaction, no token approval, nothing to drain."],
+  ["You sign, the server verifies.", "Every action is a signed Elysium message with a one-time nonce. No transaction, no token approval, nothing to drain."],
   ["Prices come from the server, never the client.", "Market cap at submit and at T+24h are fetched server-side. Your browser only sends the call."],
   ["Calls lock the moment they're in.", "No edits, no deletes, no backdating. Imported callouts only count from the moment you link."],
   ["Payouts are idempotent and public.", "Each day and wallet is paid once. Every transfer status and tx hash is recorded and viewable."],

@@ -1,6 +1,6 @@
 # FADEMAN — Deploy checklist (Phase 4B Robinhood Chain testnet, Phase 5 mainnet)
 
-> **2026-11-14: FADEMAN is on Robinhood Chain again (edition v2, branch `robinhood-v2`). Use §5.** §0-§3 are the first Robinhood edition (chain facts in §0 still hold; the Axiom rollout in §3 is dead). §4 is the Solana edition and stays for rollback.
+> **2026-12-03: FADEMAN moves to Elysium by Kinetiq (mainnet 99901, testnet 99801, gas HYPE). Use §7** (on-chain reservation: `docs/deployment/elysium/`). §5-§6 are the Robinhood Chain v2 edition and stay for rollback. Earlier note, 2026-11-14: FADEMAN is on Robinhood Chain again (edition v2, branch `robinhood-v2`), use §5. §0-§3 are the first Robinhood edition (chain facts in §0 still hold; the Axiom rollout in §3 is dead). §4 is the Solana edition and stays for rollback.
 
 | | |
 |---|---|
@@ -346,3 +346,79 @@ Decided by the owner (Bimo asked for a Cognita-style list of addresses). Contrac
 - **After the CA (P2):** run `TOKEN_VALIDATION.md` (G3), then activation through the Safe (G4), then Verify P2.
 - **Phase J (app):** `payout-rpc.ts` calls `FadeDistributor.payout`, adds `DISTRIBUTOR_ADDRESS`, and `DISPENSER_PRIVATE_KEY` becomes the operator key. Then fund the pool, run `dry_run` and a small pool, then the full pool (§2.2).
 - The app steps in §5 (cut-over, staging) are independent of this and can run in parallel.
+
+## 7. Elysium edition (2026-12-03)
+
+Decided by the PM and the owner on 2026-12-03: Elysium by Kinetiq, mainnet **99901** (head dev confirmed; not the unrelated chain 1338/1339 viem calls "Elysium"). Every buy paid with native HYPE, WHYPE, USDC or KNTQ counts. Code: branch `elysium` (the owner creates it: `git switch -c elysium` before committing; the agent's branch creation was blocked). Rollback = deploy `robinhood-v2` with its env and the Robinhood Supabase project (§5).
+
+What changed against §5: chain table in `src/lib/chain/chains.ts` (viem has no definition; ADR-25), quote tokens WHYPE/USDC/KNTQ, DexScreener slug `elysium`, copy "Robinhood Chain" → "Elysium", sticker `▲ HYPE UP` **[ASUMSI]**, per-wallet import quota (`IMPORT_RPC_MAX_TX_PER_WALLET`), look-alike blocklist `supabase/ops/block_elysium_tokens.sql`. Rules, scoring, ranking and payouts are unchanged.
+
+### 7.0 Chain facts (read 2026-12-03)
+
+| Item | Testnet | Mainnet |
+|---|---|---|
+| Chain ID | 99801 | 99901 |
+| Public RPC | `https://testnet-rpc.elysium.kinetiq.xyz` | `https://rpc.elysium.kinetiq.xyz` (also `https://rpc-elysium-mainnet.t.conduit.xyz`) |
+| Explorer (Blockscout) | `https://explorer-elysium-testnet.t.conduit.xyz` | `https://elysium.kinetiq.xyz/explorer` (`/address/…`, `/transaction/…` **[ASUMSI]**: behind a Vercel bot check, open one link in a browser) |
+| Gas | HYPE, faucet `elysium.kinetiq.xyz/testnet-faucet` (browser only) | HYPE (bridge from HyperEVM) |
+| Wallet setup | — | `https://elysium.kinetiq.xyz/docs/connecting-to-elysium` (`WALLET_HELP_URL`) |
+| Blocks | — | ±0.1 s (±36,000 per hour); `eth_getLogs` caps a response at 10,000 logs (the adapter halves the range) |
+| DexScreener | not indexed (use `PRICE_PROVIDER=mock`) | slug `elysium` |
+
+### 7.1 What the owner prepares (never in the repo)
+
+1. **A new Supabase project** for Elysium. The free plan allows two active projects: pause the Solana project or upgrade. Never run Elysium SQL on the Robinhood or Solana project.
+2. **RPC URL** for 99901: the public one works for balances and the buy import (live check 2026-12-03: 12 busy wallets, 60-minute window, ≈40 s).
+3. **New `CRON_SECRET` and `SESSION_SECRET`** for this deployment.
+
+### 7.2 Cut-over, in this order
+
+1. **Robinhood project → SQL Editor:** `select cron.unschedule(jobname) from cron.job where jobname like 'fademan-%';` (one scheduler only).
+2. **Elysium project → SQL Editor:** run `supabase/migrations/0001…0005` **in order**, one file at a time (each file's PREFLIGHT/VERIFY header where present). Then, locally with `.env.local` pointing at the new project: `node .tmp-check/verify0005.mjs`.
+3. **Blocklist:** review `supabase/ops/block_elysium_tokens.sql` (3 look-alikes: two fake WHYPE, one USDH), then run it. Do **not** run `block_stock_tokens.sql` (Robinhood only).
+4. **Vault + scheduler** on the Elysium project: secrets `fademan_app_url` and `fademan_cron_secret`, then `supabase/ops/pg_cron_schedule.sql` (§4.2a).
+5. **Vercel → Production env, then Redeploy:**
+
+```
+NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY   (NEW Elysium project)
+NEXT_PUBLIC_APP_URL=https://<domain>
+CHAIN_PROVIDER=rpc
+CHAIN_ID=99901
+NEXT_PUBLIC_CHAIN_ID=99901
+CHAIN_RPC_URL=https://rpc.elysium.kinetiq.xyz      (or a keyed provider URL = secret)
+NEXT_PUBLIC_FADE_TOKEN=                             (EMPTY = pre-CA: CA_PENDING, desk + link closed)
+PAYOUT_MODE=dry_run
+PRICE_PROVIDER=dexscreener
+CALLOUT_SOURCES=rpc
+TOKEN_LIST_SOURCES=dexscreener,activity             (see 7.5: trending gives 0 Elysium tokens today)
+NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=               (empty)
+CRON_SECRET, SESSION_SECRET                         (NEW values)
+NEWSLETTER_PROVIDER=noop
+```
+
+No `TEST_RULES` and no `DISPENSER_PRIVATE_KEY` in production pre-CA. Staging = the same plus a stand-in ERC-20 on 99901 as `NEXT_PUBLIC_FADE_TOKEN` and `TEST_RULES=1` on an unannounced domain; purge its rows before launch (§5.2 step 3 SQL).
+
+### 7.3 Verify pre-CA (production)
+
+1. `/api/auth/session` → `{"address":null}`; `/api/stats` → `payoutMode: "dry_run"`, `testRules: false`. Footer → Network: `Elysium`, `Chain ID 99901`, Explorer link opens.
+2. Hero and footer show `Contract address to be announced at launch`. Call Desk shows the closed state; **Sign to link** answers `desk_closed`.
+3. Connect wallet (MetaMask; Phantom if it offers custom EVM networks) → wrong network → `Switch network` adds/switches to Elysium 99901. Sign in: the message starts with `FADEMAN wants you to sign in with your Elysium account:` and carries `Chain ID: 99901`. **Never shown to a wallet before: confirm display and signature.**
+4. `select job, ok, error, meta from public.job_runs order by id desc limit 10;` → crons run (`import-callouts` idle `desk_closed`).
+
+### 7.4 After the CA (launch)
+
+- [ ] Validate the CA (`docs/deployment/elysium/ACTIVATION_RUNBOOK.md` §1).
+- [ ] `NEXT_PUBLIC_FADE_TOKEN=<CA>` (lowercase) → Redeploy. Link message on a real wallet (`Count this wallet's buys on Elysium as UP calls on FADEMAN. …`), then buy ≥ $5 of a listed token with HYPE/WHYPE/USDC/KNTQ → within ≤ 15 min an `onchain` call.
+- [ ] Bimo confirms copy (`▲ HYPE UP`, "Fade your own callouts").
+- [ ] Payouts (owner decision 2026-12-03: **dispenser, as in the brief; the reserved FadeDistributor is not activated**): `dry_run` on staging → one testnet cycle on 99801 (test ERC-20 + faucet HYPE) → manual sybil review → `PAYOUT_MODE=mainnet` + `DISPENSER_PRIVATE_KEY`, dispenser funded with one day's pool + a little HYPE → full schedule.
+
+### 7.5 Known limits and open points
+
+- **Token list source:** DexScreener trending metas held **0** Elysium pairs on 2026-12-03 (18 metas). With `dexscreener,activity` the list fills only from tokens players called or bought. Decision needed: curated seed SQL, an extra source (DexScreener token profiles/boosts: paid promotion, new tokens), or `activity` only.
+- **Testnet skipped for contracts:** Safe v1.4.1 is absent on 99801; the reservation was rehearsed on a mainnet fork instead (`docs/deployment/elysium/FORK_REHEARSAL.md`). A testnet app payout cycle needs testnet HYPE (faucet behind a browser check) and a test ERC-20.
+- **Import load:** bot wallets make ≈20k transfers per hour; the per-wallet quota (10) keeps a linked bot from starving others. A run with 12 busy wallets took ≈40 s against `maxDuration = 60`.
+- **Buys paid with WHYPE** were not seen in 160 sampled transactions (routers take native HYPE); the code path equals USDC/KNTQ, both tested with real receipts.
+- **KNTQ is a quote token:** it cannot be called on the Call Desk or enter the list.
+- **Look-alike tokens** (WHYPE, USDH) exist; the blocklist is manual.
+- **Fresh database:** 0001-0005 were never applied together to an empty project (no Docker locally). Read each VERIFY; stop on the first error and report it.
+- WalletConnect off (as §5.5); smart-account sign-in (ERC-1271) unsupported; Phantom's support for custom chain 99901 is unknown.

@@ -14,9 +14,10 @@ import { getChainReader } from "@/lib/chain";
 import { quoteTokensFor } from "@/lib/chain/quote-tokens";
 import { safeRpcError } from "@/lib/chain/rpc-error";
 import {
-  IMPORT_RPC_CHUNK_BLOCKS, IMPORT_RPC_CONCURRENCY, IMPORT_RPC_MAX_CHUNKS, IMPORT_RPC_MAX_TX, IMPORT_RPC_MIN_CHUNK_BLOCKS, IMPORT_RPC_WALLETS_PER_QUERY,
+  IMPORT_RPC_CHUNK_BLOCKS, IMPORT_RPC_CONCURRENCY, IMPORT_RPC_MAX_CHUNKS, IMPORT_RPC_MAX_TX, IMPORT_RPC_MAX_TX_PER_WALLET, IMPORT_RPC_MIN_CHUNK_BLOCKS,
+  IMPORT_RPC_WALLETS_PER_QUERY,
 } from "@/lib/rules";
-import { TRANSFER_TOPIC, buyToCallout, detectBuys, needsTxValue, type ReceiptLike } from "@/lib/callouts/buys";
+import { TRANSFER_TOPIC, buyToCallout, detectBuys, needsTxValue, pickCandidates, type ReceiptLike } from "@/lib/callouts/buys";
 import type { CalloutSource, ExternalCallout, FetchCalloutsInput } from "@/lib/callouts/types";
 
 interface RawLog {
@@ -34,6 +35,7 @@ export interface RpcScanOptions {
   maxChunks?: number;
   walletsPerQuery?: number;
   maxTx?: number;
+  maxTxPerWallet?: number;
   concurrency?: number;
 }
 
@@ -74,6 +76,7 @@ export async function fetchBuys(client: PublicClient, input: FetchCalloutsInput,
   const maxChunks = opts.maxChunks ?? IMPORT_RPC_MAX_CHUNKS;
   const perQuery = opts.walletsPerQuery ?? IMPORT_RPC_WALLETS_PER_QUERY;
   const maxTx = opts.maxTx ?? IMPORT_RPC_MAX_TX;
+  const perWallet = opts.maxTxPerWallet ?? IMPORT_RPC_MAX_TX_PER_WALLET;
   const concurrency = Math.max(1, opts.concurrency ?? IMPORT_RPC_CONCURRENCY);
   const sinceSec = BigInt(Math.floor(input.since.getTime() / 1000));
 
@@ -113,9 +116,9 @@ export async function fetchBuys(client: PublicClient, input: FetchCalloutsInput,
   }
   if (!reachedSince) logger.warn("import_rpc.window_capped", { chunks: maxChunks, chunkBlocks: Number(chunk) });
 
-  // 2. newest first, capped
-  const ordered = [...candidates.entries()].sort((a, b) => (a[1].block === b[1].block ? 0 : a[1].block > b[1].block ? -1 : 1));
-  if (ordered.length > maxTx) logger.warn("import_rpc.tx_capped", { seen: ordered.length, limit: maxTx });
+  // 2. newest first, round-robin per linked wallet, capped (a bot-like wallet cannot starve the others)
+  const picked = pickCandidates([...candidates.entries()].map(([hash, c]) => ({ hash, block: c.block, owners: c.owners })), maxTx, perWallet);
+  if (picked.length < candidates.size) logger.warn("import_rpc.tx_capped", { seen: candidates.size, inspected: picked.length, limit: maxTx, perWallet });
 
   // 3. receipt → pure buy rule → candidates. The block time is read only for transactions that contain a buy.
   const decimals = new Map<string, Promise<number | null>>();
@@ -147,9 +150,8 @@ export async function fetchBuys(client: PublicClient, input: FetchCalloutsInput,
     return res;
   };
   const out: ExternalCallout[] = [];
-  const todo = ordered.slice(0, maxTx);
-  for (let i = 0; i < todo.length; i += concurrency) {
-    const batch = await Promise.all(todo.slice(i, i + concurrency).map(([hash, c]) => inspect(hash, c)));
+  for (let i = 0; i < picked.length; i += concurrency) {
+    const batch = await Promise.all(picked.slice(i, i + concurrency).map((c) => inspect(c.hash, { block: c.block, owners: new Set(c.owners) })));
     for (const list of batch) out.push(...list);
   }
   return out;

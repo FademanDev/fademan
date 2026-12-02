@@ -221,7 +221,7 @@ export function Hero() {
     <section className="wrap hero" aria-labelledby="hero-title" ref={heroRef}>
       <div className="grid gap-7 min-w-0">
         <span className="label hero-in">
-          Fademan &amp; Co. · Robinhood Chain · Est. 2026
+          Fademan &amp; Co. · Elysium · Est. 2026
         </span>
         <h1 className="hero-h1" id="hero-title">
           <span className="line">
@@ -307,7 +307,7 @@ export function Hero() {
           </div>
         </Mascot>
         <span className="sticker a" aria-hidden="true">
-          ▲ ETH UP · <s>RIGHT</s> WRONG
+          ▲ HYPE UP · <s>RIGHT</s> WRONG
         </span>
         <span className="sticker c" aria-hidden="true">
           WRONG RATE 100%

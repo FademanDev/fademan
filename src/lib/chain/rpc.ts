@@ -1,4 +1,4 @@
-/** JSON-RPC chain reader (viem) for Robinhood Chain. Only built when CHAIN_PROVIDER=rpc. Errors never carry the RPC URL. */
+/** JSON-RPC chain reader (viem) for Elysium. Only built when CHAIN_PROVIDER=rpc. Errors never carry the RPC URL. */
 import "server-only";
 import { createPublicClient, erc20Abi, http, type Address, type PublicClient } from "viem";
 import { chainFor } from "@/lib/chain/chains";

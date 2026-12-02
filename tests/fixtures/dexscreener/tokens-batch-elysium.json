@@ -1,0 +1,142 @@
+[
+ {
+  "chainId": "elysium",
+  "dexId": "uniswap",
+  "labels": [
+   "v4"
+  ],
+  "pairAddress": "0x37a99c5c3fb3f8431e718494fed8746c856de1c6a61f8cd96aa145cf3f1bc9a5",
+  "baseToken": {
+   "address": "0xF0394d1E25BE152C9746791f5DA3B287743f0E52",
+   "name": "Pocket Perps",
+   "symbol": "POCKET"
+  },
+  "quoteToken": {
+   "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+   "name": "WHYPE",
+   "symbol": "WHYPE"
+  },
+  "priceNative": "0.00004472",
+  "priceUsd": "0.002946",
+  "liquidity": {
+   "base": 32601675,
+   "quote": 1412.3475,
+   "usd": 189097.11
+  },
+  "fdv": 2946218,
+  "marketCap": 2946218,
+  "pairCreatedAt": 1794340519000
+ },
+ {
+  "chainId": "elysium",
+  "dexId": "uniswap",
+  "labels": [
+   "v4"
+  ],
+  "pairAddress": "0x3e373dfe40db272433dca58527abac38dbd7acb0b6c92090c202a1eac7272a1d",
+  "baseToken": {
+   "address": "0x063F7Cc5339f92a5FD7BaF3D22233044FdA1F327",
+   "name": "Montra",
+   "symbol": "MONTRA"
+  },
+  "quoteToken": {
+   "address": "0xe45a355d9e9cAd2aD85F2d03E3eE3102A036acF0",
+   "name": "Kinetiq Governance Token",
+   "symbol": "KNTQ"
+  },
+  "priceNative": "0.1091",
+  "priceUsd": "0.02656",
+  "liquidity": {
+   "base": 25201875,
+   "quote": 2618962,
+   "usd": 1306737.31
+  },
+  "fdv": 23624658,
+  "marketCap": 23624658,
+  "pairCreatedAt": 1794271004000
+ },
+ {
+  "chainId": "elysium",
+  "dexId": "uniswap",
+  "labels": [
+   "v4"
+  ],
+  "pairAddress": "0xa138ea3bc220ee819a81be441ad1fd95f84e5ff228a6c1d862376c66e60a01a5",
+  "baseToken": {
+   "address": "0xC75f783646739542C1E3680FD64424A0c4088D69",
+   "name": "Hyper Intelligence",
+   "symbol": "HI"
+  },
+  "quoteToken": {
+   "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+   "name": "WHYPE",
+   "symbol": "WHYPE"
+  },
+  "priceNative": "0.00002116",
+  "priceUsd": "0.001395",
+  "liquidity": {
+   "base": 47409627,
+   "quote": 956.7634,
+   "usd": 129237.85
+  },
+  "fdv": 1395464,
+  "marketCap": 1395464,
+  "pairCreatedAt": 1794307976000
+ },
+ {
+  "chainId": "elysium",
+  "dexId": "uniswap",
+  "labels": [
+   "v4"
+  ],
+  "pairAddress": "0xc0be17156606216257c638d839c1dd6d43955a565e0b3d6c568d79ebe82cf84c",
+  "baseToken": {
+   "address": "0x8df4f39d592de2aAee15838B265C2392d19A4128",
+   "name": "e/acc",
+   "symbol": "e/acc"
+  },
+  "quoteToken": {
+   "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+   "name": "WHYPE",
+   "symbol": "WHYPE"
+  },
+  "priceNative": "0.00001851",
+  "priceUsd": "0.001220",
+  "liquidity": {
+   "base": 50699652,
+   "quote": 891.6421,
+   "usd": 120695.51
+  },
+  "fdv": 1220752,
+  "marketCap": 1220752,
+  "pairCreatedAt": 1793810957000
+ },
+ {
+  "chainId": "elysium",
+  "dexId": "uniswap",
+  "labels": [
+   "v4"
+  ],
+  "pairAddress": "0x219a88bc2e7878308f2be4dbc31d2cbf696f4437db8658ef8f692193ed02e998",
+  "baseToken": {
+   "address": "0x5b601A07748cE9868dD46012EbC7F7ecFb640871",
+   "name": "Tremor",
+   "symbol": "TREMOR"
+  },
+  "quoteToken": {
+   "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+   "name": "WHYPE",
+   "symbol": "WHYPE"
+  },
+  "priceNative": "0.000002960",
+  "priceUsd": "0.0001951",
+  "liquidity": {
+   "base": 138786236,
+   "quote": 353.9748,
+   "usd": 50428.37
+  },
+  "fdv": 195198,
+  "marketCap": 195198,
+  "pairCreatedAt": 1796180780000
+ }
+]
