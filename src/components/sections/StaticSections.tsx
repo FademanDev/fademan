@@ -6,6 +6,7 @@ import { ALT } from "@/components/mascot/poses";
 import { CastGrid } from "@/components/sections/CastGrid";
 import { NewsletterForm } from "@/components/sections/NewsletterForm";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { FooterCa } from "@/components/ui/FooterCa";
 import { Reveal, RevealGroup } from "@/components/ui/Reveal";
 import { revealIndex } from "@/lib/motion";
 import {
@@ -18,9 +19,9 @@ import {
   X_HANDLE,
   X_URL,
 } from "@/lib/brand";
+import { toChecksum } from "@/lib/auth/address";
 import { SUPPORTED_CHAINS } from "@/lib/chain/chains";
-import { addressUrl, explorerBaseUrl } from "@/lib/explorer";
-import { shortAddress } from "@/lib/format";
+import { explorerBaseUrl } from "@/lib/explorer";
 import { getPublicEnv } from "@/lib/public-env";
 import { VOID_THRESHOLD } from "@/lib/rules";
 
@@ -169,7 +170,6 @@ export function Footer() {
   const fadeToken = FADE_CA_DISPLAY;
   const chain = chainId !== null ? SUPPORTED_CHAINS[chainId] : undefined;
   const explorer = explorerBaseUrl(chainId);
-  const caLink = fadeToken ? addressUrl(chainId, fadeToken) : null;
   const year = new Date().getUTCFullYear();
   return (
     <footer>
@@ -208,17 +208,13 @@ export function Footer() {
               </li>
             )}
             <li>
-              <span className="k">CA</span>
               {fadeToken ? (
-                caLink ? (
-                  <a href={caLink} target="_blank" rel="noopener noreferrer">
-                    <code>{shortAddress(fadeToken)}</code>
-                  </a>
-                ) : (
-                  <code>{shortAddress(fadeToken)}</code>
-                )
+                <FooterCa address={toChecksum(fadeToken)} />
               ) : (
-                <span>{CA_PENDING}</span>
+                <>
+                  <span className="k">CA</span>
+                  <span>{CA_PENDING}</span>
+                </>
               )}
             </li>
           </ul>
