@@ -491,3 +491,30 @@ The owner decided to launch the web on Elysium mainnet without activating the re
 **WalletConnect**: the live modal showed the WalletConnect row because `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` was set, but the package was missing (`Cannot find module '@walletconnect/ethereum-provider'`). The owner approved the package, and `@walletconnect/ethereum-provider@2.26.1` is now installed (exact). Disk space ran out on the first try (ENOSPC); the owner cleared the npm cache (14 GB). `wallet/config.ts`: the connector array is typed `CreateConnectorFn[]`. Gates: lint clean, tsc clean, 196 tests passed, build OK.
 
 **Audit (production deps, 24 findings)**: new from WalletConnect: `@reown/appkit*` (via viem/ws, zod). Already present before this change: **next 16.2.10 has critical advisories (RCE in the Image Optimization API, next/og, `use cache`, Windows hosting; fixed in 16.5.0)**, plus viem→ws, postcss, sharp. Upgrading Next is an owner decision (CLAUDE.md pins 16.2.10).
+
+## 2026-12-18 · Call Desk token list on Elysium (quote-pair source)
+
+**Live state (read-only)**:
+- The CA `0x48dd…58dd` is in the live build (`NEXT_PUBLIC_FADE_TOKEN` is set, and the desk gate is open).
+- `/api/tokens` returned `{"tokens":[]}`.
+- `refresh-tokens` logged `candidates {dexscreener: 0, activity: 0}` every day since go-live. The global trending metas never contain an `elysium` pair, so no call was possible. `calls` = 0, wallets = 2, linked wallets = 0.
+- The ticker shows its empty-state copy, "No calls settled yet. The desk opens at launch.". That copy is fixed text and was not changed.
+- `/api/stats` shows `payoutMode: mainnet` while the dispenser `0x82A9…8016` holds 0 HYPE and 0 FADE. With 0 calls, distribute snapshots nothing. Advised: return to `dry_run` until the dispenser is funded and `DAILY_POOL` is decided.
+
+**Change**: the liquidity threshold was not the blocker. Candidates were 0 before any filter ran. The `dexscreener` source now also reads `/token-pairs/v1/elysium/{quote}` for WHYPE, USDC, KNTQ and native HYPE (`0x000…000`).
+- `parseQuotePairs` (pure) takes the non-quote side of each pair.
+- `fetchQuotePairCandidates` fails the whole source if one request fails, and returns no candidates without a quote table.
+- No env change. `AUTO_TOKEN_MIN_LIQUIDITY_USD` and `MIN_LIQUIDITY_USD` stay at 15_000.
+- Fixtures: `tests/fixtures/dexscreener/token-pairs-elysium-{whype,native}.json` (public responses, 2026-12-18).
+
+**Live simulation** (`.tmp-check/sim-token-list.test.ts`, no DB writes): 61 candidates → 30 selected (MONTRA $865k … SMOOR $20k). Rejected: 21 `low_liquidity`, 2 `too_new`, 1 `no_market`, 7 `over_limit`. Two different contracts share the symbol `BLOB` (`0x69e5…b10b` $165k, `0x547a…aaac` $84k). The owner decides whether one is a look-alike to block.
+
+**Gates**:
+- `tsc` OK; test 203/203 (21 files); build OK.
+- `eslint src tests` is clean. `npm run lint` fails only on `creative-assets/x-posts/03-the-first-call/render.mjs:36`: a non-app render script from 2026-12-09 with `process.env.PLAYWRIGHT_CORE ?? …`. Not touched.
+
+**Owner next**:
+1. Deploy.
+2. Run `select fademan_ops.call_cron('refresh-tokens');` in the SQL Editor instead of waiting for 00:10 UTC.
+3. Check `/api/tokens`.
+**Ticker copy (owner approved 2026-12-18)**: `Tape.tsx` shows `No calls settled yet.` once `NEXT_PUBLIC_FADE_TOKEN` is set. It appends `The desk opens at launch.` (`MSG.desk_closed`) only before launch. `USER_FLOWS.md` §14 `tape.empty` and `DESIGN_SYSTEM.md` are updated.
