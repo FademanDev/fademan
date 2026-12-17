@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { DEXSCREENER_BASE } from "@/lib/price/dexscreener";
-import { fetchTrendingCandidates, parseMetaPairs, parseTrendingMetas } from "@/lib/tokens/dexscreener-metas";
+import { DEXSCREENER_NATIVE_ADDRESS, fetchQuotePairCandidates, fetchTrendingCandidates, parseMetaPairs, parseQuotePairs, parseTrendingMetas } from "@/lib/tokens/dexscreener-metas";
+import { quoteTokensFor } from "@/lib/chain/quote-tokens";
+import { MAINNET_CHAIN_ID } from "@/lib/chain/chains";
 import { toChecksum } from "@/lib/auth/address";
 import { addr } from "./helpers/evm";
 
@@ -71,3 +73,76 @@ describe("fetchTrendingCandidates", () => {
     await expect(fetchTrendingCandidates(SLUG, 10, fetchImpl)).rejects.toThrow(/HTTP 503/);
   });
 });
+
+// Quote-pair candidates (2026-12-18). Fixtures = saved public /token-pairs/v1/elysium/{WHYPE | native 0x000…} responses.
+const QUOTES = quoteTokensFor(MAINNET_CHAIN_ID);
+const WHYPE = "0xba876237b0f021a6c6d852d6c26e107997cc5e81";
+const USDC = "0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65";
+
+describe("parseQuotePairs", () => {
+  it("WHYPE pairs (saved response): the non-quote side only, lowercase, unique, never a quote asset", () => {
+    const body = fixture("token-pairs-elysium-whype.json") as { chainId: string; baseToken: { address: string }; quoteToken: { address: string } }[];
+    expect(body.length).toBeGreaterThan(0);
+    expect(body.some((p) => p.baseToken.address.toLowerCase() === USDC)).toBe(true); // USDC/WHYPE really is in the fixture
+    const out = parseQuotePairs(body, "elysium", QUOTES);
+    expect(out.length).toBeGreaterThan(5);
+    for (const c of out) {
+      expect(c.mint).toMatch(/^0x[0-9a-f]{40}$/);
+      expect(QUOTES.has(c.mint)).toBe(false);
+      expect(c.mint).not.toBe(DEXSCREENER_NATIVE_ADDRESS);
+    }
+    expect(new Set(out.map((c) => c.mint)).size).toBe(out.length);
+  });
+  it("native HYPE pairs (saved response): quote side 0x000…000 is never a candidate", () => {
+    const body = fixture("token-pairs-elysium-native.json") as { quoteToken: { address: string } }[];
+    expect(body.some((p) => p.quoteToken.address === DEXSCREENER_NATIVE_ADDRESS)).toBe(true);
+    const out = parseQuotePairs(body, "elysium", QUOTES);
+    expect(out.length).toBeGreaterThan(5);
+    expect(out.some((c) => c.mint === DEXSCREENER_NATIVE_ADDRESS)).toBe(false);
+  });
+  it("takes the token from either side, drops other chains, bad addresses and quote/quote pairs", () => {
+    const M1 = addr(11);
+    const M2 = addr(12);
+    const out = parseQuotePairs(
+      [
+        { chainId: "elysium", baseToken: { address: toChecksum(M1), symbol: " M1 " }, quoteToken: { address: WHYPE, symbol: "WHYPE" } },
+        { chainId: "elysium", baseToken: { address: WHYPE, symbol: "WHYPE" }, quoteToken: { address: M2, symbol: "M2" } },
+        { chainId: "elysium", baseToken: { address: USDC, symbol: "USDC" }, quoteToken: { address: WHYPE, symbol: "WHYPE" } },
+        { chainId: "elysium", baseToken: { address: M1, symbol: "dup" }, quoteToken: { address: DEXSCREENER_NATIVE_ADDRESS, symbol: "HYPE" } },
+        { chainId: "hyperevm", baseToken: { address: addr(13), symbol: "X" }, quoteToken: { address: WHYPE } },
+        { chainId: "elysium", baseToken: { address: "0x123", symbol: "BAD" }, quoteToken: { address: WHYPE } },
+      ],
+      "elysium",
+      QUOTES,
+    );
+    expect(out).toEqual([{ mint: M1, symbol: "M1" }, { mint: M2, symbol: "M2" }]);
+  });
+  it("unknown shape → throws (never a silently empty list)", () => {
+    expect(() => parseQuotePairs({ pairs: [] }, "elysium", QUOTES)).toThrow(/array expected/);
+    expect(parseQuotePairs([], "elysium", QUOTES)).toEqual([]);
+  });
+});
+
+describe("fetchQuotePairCandidates", () => {
+  it("queries every quote asset plus native HYPE, merged and unique, no API key", async () => {
+    const MINT = addr(14);
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify([{ chainId: "elysium", baseToken: { address: toChecksum(MINT), symbol: "M" }, quoteToken: { address: WHYPE } }]), { status: 200 }));
+    const out = await fetchQuotePairCandidates("elysium", QUOTES, fetchImpl as unknown as typeof fetch);
+    expect(out).toEqual([{ mint: MINT, symbol: "M" }]);
+    const urls = fetchImpl.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(urls.sort()).toEqual([...QUOTES, DEXSCREENER_NATIVE_ADDRESS].map((q) => `${DEXSCREENER_BASE}/token-pairs/v1/elysium/${q}`).sort());
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.stringify(init.headers)).not.toMatch(/api-key|user-agent|origin|referer/i);
+  });
+  it("no quote table → no request, empty list", async () => {
+    const fetchImpl = vi.fn();
+    expect(await fetchQuotePairCandidates("elysium", new Set(), fetchImpl as unknown as typeof fetch)).toEqual([]);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+  it("one failing quote query fails the whole source", async () => {
+    const fetchImpl = (async (url: string | URL | Request) =>
+      String(url).endsWith(USDC) ? new Response("", { status: 429 }) : new Response("[]", { status: 200 })) as unknown as typeof fetch;
+    await expect(fetchQuotePairCandidates("elysium", QUOTES, fetchImpl)).rejects.toThrow(/HTTP 429/);
+  });
+});
+

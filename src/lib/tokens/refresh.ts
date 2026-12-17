@@ -18,7 +18,7 @@ import {
   AUTO_TOKEN_MIN_AGE_HOURS,
   AUTO_TOKEN_MIN_LIQUIDITY_USD,
 } from "@/lib/rules";
-import { fetchTrendingCandidates, type TokenCandidate } from "@/lib/tokens/dexscreener-metas";
+import { fetchQuotePairCandidates, fetchTrendingCandidates, type TokenCandidate } from "@/lib/tokens/dexscreener-metas";
 import { fetchActivityCandidates } from "@/lib/tokens/activity";
 import { planTokenWrites, selectAutoTokens, type AutoCandidate, type AutoSelection, type TokenRuleState } from "@/lib/tokens/select";
 import type { TokenListSourceName } from "@/lib/env-types";
@@ -57,9 +57,12 @@ export async function runTokenRefresh(now: Date, fetchImpl: typeof fetch = fetch
     for (const c of list) candidates.push({ mint: c.mint.toLowerCase(), symbol: c.symbol, origin });
   };
   if (env.tokenListSources.includes("dexscreener")) {
-    const { metas, candidates: list } = await fetchTrendingCandidates(dexScreenerSlug(env.chainId), AUTO_TOKEN_META_LIMIT, fetchImpl);
+    const slug = dexScreenerSlug(env.chainId);
+    const { metas, candidates: trending } = await fetchTrendingCandidates(slug, AUTO_TOKEN_META_LIMIT, fetchImpl);
+    // Pairs against the chain's quote assets (2026-12-18): the only DexScreener view that lists Elysium tokens today.
+    const paired = await fetchQuotePairCandidates(slug, quoteTokensFor(env.chainId), fetchImpl);
     summary.metas = metas;
-    add("dexscreener", list);
+    add("dexscreener", [...trending, ...paired]);
   }
   if (env.tokenListSources.includes("activity")) add("activity", await fetchActivityCandidates(now, AUTO_TOKEN_ACTIVITY_DAYS));
 
