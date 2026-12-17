@@ -3,24 +3,26 @@
  * Hero (v2 UI 2026-11-10, fademan-v2.html lines 2567-2617 + 3878-3968). Copy from v2; the pool and the #1 share come
  * from rules.ts. Motion (GSAP, off under reduced motion): the intro waits for the page loader (src/lib/client/intro.ts)
  * so the headline rises after the loader's mascot has landed; mouse parallax on the stage and the stickers (fine
- * pointer only); clicking the mascot pops confetti. The CA box keeps the pre-launch sentence and the copy fallback.
+ * pointer only); clicking the mascot pops confetti. The CA box shows FADE_CA_DISPLAY (owner 2026-12-18) in EIP-55 form,
+ * with the copy fallback; the pre-launch sentence returns if the constant is emptied.
  */
 import { useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot/Mascot";
 import { ALT } from "@/components/mascot/poses";
-import { CA_PENDING, TOKEN_SYMBOL } from "@/lib/brand";
+import { toChecksum } from "@/lib/auth/address";
+import { CA_PENDING, FADE_CA_DISPLAY, TOKEN_SYMBOL } from "@/lib/brand";
 import { popConfetti } from "@/lib/client/confetti";
 import { gsap, isTouchOnly, prefersReducedMotion } from "@/lib/client/gsap";
 import { loaderActive, onIntro } from "@/lib/client/intro";
 import { fmtNum } from "@/lib/format";
-import { getPublicEnv } from "@/lib/public-env";
 import { DAILY_POOL, SHARES_PCT } from "@/lib/rules";
 
 const STAGE_PARTS =
   ".mascot-stage .ring, .mascot-stage .ring2, .mascot-stage .glow";
 
 export function Hero() {
-  const { fadeToken } = getPublicEnv();
+  // Display only (owner 2026-12-18); the desk gate still reads NEXT_PUBLIC_FADE_TOKEN.
+  const fadeToken = FADE_CA_DISPLAY ? toChecksum(FADE_CA_DISPLAY) : "";
   const [copied, setCopied] = useState(false);
   const codeRef = useRef<HTMLElement | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
@@ -257,9 +259,7 @@ export function Hero() {
         </div>
         <div className={`ca hero-in ${fadeToken ? "" : "pending"}`}>
           <span className="label">CA</span>
-          {/* <code ref={codeRef}>{fadeToken || CA_PENDING}</code> */}
-          <code ref={codeRef}>{CA_PENDING}</code>
-
+          <code ref={codeRef}>{fadeToken || CA_PENDING}</code>
           <button
             type="button"
             onClick={() => void copy()}

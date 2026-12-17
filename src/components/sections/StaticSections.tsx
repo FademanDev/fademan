@@ -12,6 +12,7 @@ import {
   BRAND_NAME,
   CA_PENDING,
   DISCLAIMER,
+  FADE_CA_DISPLAY,
   SITE_DESCRIPTION,
   TOKEN_SYMBOL,
   X_HANDLE,
@@ -163,9 +164,9 @@ export function DailyFade() {
 /** Footer (template 580-590) extended 2026-11-09 per the owner: brand + tagline + X | network column | disclaimer + ©.
  *  Telegram removed; X points to the official account. The disclaimer stays verbatim (PRD NF8). */
 export function Footer() {
-  // const { chainId, fadeToken } = getPublicEnv();
   const { chainId } = getPublicEnv();
-  const fadeToken = "";
+  // Display only (owner 2026-12-18); the desk gate still reads NEXT_PUBLIC_FADE_TOKEN.
+  const fadeToken = FADE_CA_DISPLAY;
   const chain = chainId !== null ? SUPPORTED_CHAINS[chainId] : undefined;
   const explorer = explorerBaseUrl(chainId);
   const caLink = fadeToken ? addressUrl(chainId, fadeToken) : null;
