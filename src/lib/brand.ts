@@ -16,6 +16,13 @@ export const THEME_COLOR_FELT = "#0f2620";
 export const WALLET_HELP_URL = "https://elysium.kinetiq.xyz/docs/connecting-to-elysium";
 /** CA box / footer text while `NEXT_PUBLIC_FADE_TOKEN` is empty (owner wording 2026-11-09; TODO(decision): T2). */
 export const CA_PENDING = "Contract address to be announced at launch";
+/**
+ * $FADE contract address shown in the Hero CA box and the footer (owner, 2026-12-18: "CA sudah ada, tempelkan di UI
+ * dulu"). Display only: public data, lowercase like every address in the app. The Call Desk and payouts still read
+ * `NEXT_PUBLIC_FADE_TOKEN` (pre-launch gate), so setting this constant does not open the desk.
+ * TODO(decision): read it from `NEXT_PUBLIC_FADE_TOKEN` once the owner sets that env and opens the desk.
+ */
+export const FADE_CA_DISPLAY = "0x48dd88453b68e8c90a7edc8f186804bfbf3758dd";
 /** Official X account (owner decision 2026-11-09). Telegram link removed the same day. */
 export const X_URL = "https://x.com/TheFadeArena";
 export const X_HANDLE = "@TheFadeArena";
